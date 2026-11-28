@@ -1041,127 +1041,125 @@
     <script src="./audio.js?v=2026_GOD_MODE"></script>
     <script src="./storage.js?v=2026_GOD_MODE"></script>
     <script src="./main.js?v=2026_GOD_MODE"></script>
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    document.addEventListener('pointerdown', (e) => {
-        const langBtn = e.target.closest('#accordion-languages .btn-round-3d');
-        if (langBtn) {
-            // Ráfaga amarilla al presionar un idioma diferente
-            langBtn.style.animation = 'none';
-            langBtn.offsetHeight; // Reflow
-            langBtn.style.animation = 'flash-yellow-burst 0.4s ease-in-out 1';
-            return;
-        }
 
-        const btn = e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl');
-        if (btn) {
-            btn.style.animation = 'none';
-            btn.offsetHeight;
-            btn.style.animation = 'flash-yellow-burst 0.4s ease-in-out 1';
-            setTimeout(() => {
-                btn.style.animation = '';
-            }, 400);
-        }
-    });
-});
-</script>
     <script>
-document.addEventListener('DOMContentLoaded', function() {
-    document.addEventListener('pointerdown', function(e) {
-        var langBtn = e.target.closest ? e.target.closest('#accordion-languages .btn-round-3d') : null;
-        if (langBtn) {
-            langBtn.style.animation = 'none';
-            void langBtn.offsetHeight;
-            langBtn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
-            setTimeout(function() {
-                if (langBtn.style.animationName === 'flash-yellow-burst') {
-                    langBtn.style.animation = '';
-                }
-            }, 1600);
-            return;
-        }
-
-        var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
-        if (btn) {
-            btn.style.animation = 'none';
-            void btn.offsetHeight;
-            btn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
-
-            var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
-            if (iconElem) {
-                iconElem.classList.remove('flash-blue-fire');
-                void iconElem.offsetHeight;
-                iconElem.classList.add('flash-blue-fire');
-
+    document.addEventListener('DOMContentLoaded', function() {
+        document.addEventListener('pointerdown', function(e) {
+            var langBtn = e.target.closest ? e.target.closest('#accordion-languages .btn-round-3d') : null;
+            if (langBtn) {
+                langBtn.style.animation = 'none';
+                void langBtn.offsetHeight;
+                langBtn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
                 setTimeout(function() {
-                    iconElem.classList.remove('flash-blue-fire');
-                }, 1000);
+                    if (langBtn.style.animationName === 'flash-yellow-burst') {
+                        langBtn.style.animation = '';
+                    }
+                }, 1600);
+                return;
             }
 
-            setTimeout(function() {
-                if (btn.style.animationName === 'flash-yellow-burst') {
-                    btn.style.animation = '';
+            var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
+            if (btn) {
+                btn.style.animation = 'none';
+                void btn.offsetHeight;
+                btn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
+
+                var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
+                if (iconElem) {
+                    iconElem.classList.remove('flash-blue-fire');
+                    void iconElem.offsetHeight;
+                    iconElem.classList.add('flash-blue-fire');
+
+                    setTimeout(function() {
+                        iconElem.classList.remove('flash-blue-fire');
+                    }, 1000);
                 }
-            }, 1600);
-        }
-    });
-});
-</script>
 
-    window.RetoricaDragManager = {
-        initElement: function(elem) {
+                setTimeout(function() {
+                    if (btn.style.animationName === 'flash-yellow-burst') {
+                        btn.style.animation = '';
+                    }
+                }, 1600);
+            }
+        });
+
+        var activeDragElement = null;
+        var startX = 0;
+        var startY = 0;
+        var initialLeft = 0;
+        var initialTop = 0;
+
+        function applySavedPosition(elem) {
             if (!elem) return;
-            applySavedPosition(elem);
-
-            elem.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('button')) return;
-
-                activeDragElement = elem;
-                let rect = elem.getBoundingClientRect();
-
-                if (!elem.style.left || elem.style.transform.includes('translateX')) {
-                    elem.style.setProperty('left', rect.left + 'px', 'important');
-                    elem.style.setProperty('top', rect.top + 'px', 'important');
+            var savedX = localStorage.getItem('retorica_menu_pos_x');
+            var savedY = localStorage.getItem('retorica_menu_pos_y');
+            if (savedX !== null && savedY !== null) {
+                var x = parseFloat(savedX);
+                var y = parseFloat(savedY);
+                if (!isNaN(x) && !isNaN(y)) {
+                    x = Math.max(10, Math.min(window.innerWidth - (elem.offsetWidth || 120) - 10, x));
+                    y = Math.max(10, Math.min(window.innerHeight - (elem.offsetHeight || 60) - 10, y));
+                    elem.style.setProperty('left', x + 'px', 'important');
+                    elem.style.setProperty('top', y + 'px', 'important');
                     elem.style.setProperty('transform', 'none', 'important');
                 }
-
-                startX = e.clientX;
-                startY = e.clientY;
-                initialLeft = elem.offsetLeft;
-                initialTop = elem.offsetTop;
-
-                elem.setPointerCapture(e.pointerId);
-                e.preventDefault();
-            });
-
-            elem.addEventListener('pointermove', (e) => {
-                if (!activeDragElement || activeDragElement !== elem) return;
-                let dx = e.clientX - startX;
-                let dy = e.clientY - startY;
-
-                let newLeft = initialLeft + dx;
-                let newTop = initialTop + dy;
-
-                newLeft = Math.max(10, Math.min(window.innerWidth - elem.offsetWidth - 10, newLeft));
-                newTop = Math.max(10, Math.min(window.innerHeight - elem.offsetHeight - 10, newTop));
-
-                elem.style.setProperty('left', newLeft + 'px', 'important');
-                elem.style.setProperty('top', newTop + 'px', 'important');
-                elem.style.setProperty('transform', 'none', 'important');
-
-                localStorage.setItem('retorica_menu_pos_x', newLeft);
-                localStorage.setItem('retorica_menu_pos_y', newTop);
-            });
-
-            elem.addEventListener('pointerup', (e) => {
-                if (activeDragElement === elem) {
-                    activeDragElement = null;
-                    try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
-                }
-            });
+            }
         }
-    };
-});
-</script>
+
+        window.RetoricaDragManager = {
+            initElement: function(elem) {
+                if (!elem) return;
+                applySavedPosition(elem);
+
+                elem.addEventListener('pointerdown', function(e) {
+                    if (e.target && e.target.closest && e.target.closest('button')) return;
+
+                    activeDragElement = elem;
+                    var rect = elem.getBoundingClientRect();
+
+                    if (!elem.style.left || (elem.style.transform && elem.style.transform.indexOf('translateX') !== -1)) {
+                        elem.style.setProperty('left', rect.left + 'px', 'important');
+                        elem.style.setProperty('top', rect.top + 'px', 'important');
+                        elem.style.setProperty('transform', 'none', 'important');
+                    }
+
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    initialLeft = elem.offsetLeft;
+                    initialTop = elem.offsetTop;
+
+                    try { elem.setPointerCapture(e.pointerId); } catch (err) {}
+                    e.preventDefault();
+                });
+
+                elem.addEventListener('pointermove', function(e) {
+                    if (!activeDragElement || activeDragElement !== elem) return;
+                    var dx = e.clientX - startX;
+                    var dy = e.clientY - startY;
+
+                    var newLeft = initialLeft + dx;
+                    var newTop = initialTop + dy;
+
+                    newLeft = Math.max(10, Math.min(window.innerWidth - elem.offsetWidth - 10, newLeft));
+                    newTop = Math.max(10, Math.min(window.innerHeight - elem.offsetHeight - 10, newTop));
+
+                    elem.style.setProperty('left', newLeft + 'px', 'important');
+                    elem.style.setProperty('top', newTop + 'px', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
+
+                    localStorage.setItem('retorica_menu_pos_x', newLeft);
+                    localStorage.setItem('retorica_menu_pos_y', newTop);
+                });
+
+                elem.addEventListener('pointerup', function(e) {
+                    if (activeDragElement === elem) {
+                        activeDragElement = null;
+                        try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
+                    }
+                });
+            }
+        };
+    });
+    </script>
 </body>
 </html>
