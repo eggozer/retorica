@@ -646,21 +646,21 @@
             75%, 100% { transform: translateX(-30%); }
         }
 
-        /* Ráfaga / pulso dorado repetido (estrobo suave) */
+        /* Ráfaga / pulso dorado ágil (0.85s) */
 @keyframes flash-yellow-burst {
     0%, 100% {
         box-shadow: none;
         filter: brightness(1);
         border-color: var(--border) !important;
     }
-    10%, 36%, 62% {
-        box-shadow: 0 0 22px rgba(251, 191, 36, 0.98), inset 0 0 12px rgba(245, 158, 11, 0.85);
-        filter: brightness(1.45);
+    12%, 44%, 76% {
+        box-shadow: 0 0 20px rgba(251, 191, 36, 0.98), inset 0 0 11px rgba(245, 158, 11, 0.85);
+        filter: brightness(1.42);
         border-color: #fbbf24 !important;
     }
-    20%, 46%, 72% {
+    28%, 60% {
         box-shadow: 0 0 3px rgba(245, 158, 11, 0.15);
-        filter: brightness(0.92);
+        filter: brightness(0.94);
         border-color: var(--border) !important;
     }
 }
