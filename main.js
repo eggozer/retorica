@@ -127,8 +127,23 @@ var RetoricaUI = {
         if (editor) editor.focus();
     },
 
+    _savedColorRange: null,
+
     triggerColorPicker: function() {
+        var editor = document.getElementById('editor-body');
         var picker = document.getElementById('font-color-picker');
+        this._savedColorRange = null;
+
+        if (editor && window.getSelection) {
+            var sel = window.getSelection();
+            if (sel && sel.rangeCount > 0) {
+                var range = sel.getRangeAt(0);
+                if (editor.contains(range.commonAncestorContainer) && !range.collapsed) {
+                    this._savedColorRange = range.cloneRange();
+                }
+            }
+        }
+
         if (picker) {
             picker.click();
         }
@@ -136,11 +151,30 @@ var RetoricaUI = {
 
     setFontColor: function(color) {
         var editor = document.getElementById('editor-body');
-        if (editor) {
-            editor.focus();
-            document.execCommand('foreColor', false, color);
-            editor.focus();
+        if (!editor) return;
+
+        editor.focus();
+
+        if (this._savedColorRange && window.getSelection) {
+            try {
+                var sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(this._savedColorRange);
+            } catch (err) {}
         }
+
+        if (typeof document.execCommand === 'function') {
+            try {
+                // Evita que repetir el mismo color quede ignorado por el estado previo del comando
+                document.execCommand('foreColor', false, color === '#ff0000' ? '#fe0000' : '#000000');
+                document.execCommand('foreColor', false, color);
+            } catch (err) {}
+        }
+
+        this._savedColorRange = null;
+        editor.focus();
+        this.updateCounters();
+        this.triggerAutoSave();
     },
 
     insertAdvancedTable: function() {
