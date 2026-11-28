@@ -183,23 +183,28 @@ var RetoricaUI = {
         if (!editor) return;
 
         var rows = prompt("Número de filas:", "3");
-        if (!rows || isNaN(rows) || rows < 1) return;
+        if (!rows || isNaN(rows) || parseInt(rows, 10) < 1) return;
 
         var cols = prompt("Número de columnas:", "3");
-        if (!cols || isNaN(cols) || cols < 1) return;
+        if (!cols || isNaN(cols) || parseInt(cols, 10) < 1) return;
 
         var borderWidth = prompt("Grosor del borde en px:", "1");
-        if (borderWidth === null) borderWidth = "1";
+        if (borderWidth === null || isNaN(parseInt(borderWidth, 10)) || parseInt(borderWidth, 10) < 0) borderWidth = "1";
+        borderWidth = String(parseInt(borderWidth, 10));
 
         var borderColor = prompt("Color del borde (Código HEX o Nombre, ej. #00d2ff o #ffffff):", "#2d3748");
-        if (!borderColor) borderColor = "var(--border)";
+        if (!borderColor) borderColor = "#2d3748";
 
-        var tableHTML = '<table style="width:100%; border-collapse:collapse; margin:10px 0; table-layout:auto;">';
-        
-        for (var r = 0; r < parseInt(rows); r++) {
+        var rCount = parseInt(rows, 10);
+        var cCount = parseInt(cols, 10);
+        var cellBorder = borderWidth + 'px solid ' + borderColor;
+
+        var tableHTML = '<table data-border-w="' + borderWidth + '" data-border-c="' + borderColor + '" style="width:100%; border-collapse:collapse; margin:10px 0; table-layout:auto;">';
+
+        for (var r = 0; r < rCount; r++) {
             tableHTML += '<tr>';
-            for (var c = 0; c < parseInt(cols); c++) {
-                tableHTML += '<td style="border:' + borderWidth + 'px solid ' + borderColor + '; padding:8px; min-width:30px;">&nbsp;</td>';
+            for (var c = 0; c < cCount; c++) {
+                tableHTML += '<td style="border:' + cellBorder + '; padding:8px; min-width:30px;">&nbsp;</td>';
             }
             tableHTML += '</tr>';
         }
@@ -207,6 +212,9 @@ var RetoricaUI = {
 
         editor.focus();
         document.execCommand('insertHTML', false, tableHTML);
+        this.initTableEditor();
+        this.updateCounters();
+        this.triggerAutoSave();
     },
 
     installPWA: function() {
