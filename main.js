@@ -178,6 +178,278 @@ var RetoricaUI = {
         this.triggerAutoSave();
     },
 
+_activeTableCell: null,
+    _tableToolbarEl: null,
+
+    initTableEditor: function() {
+        var editor = document.getElementById('editor-body');
+        var self = this;
+        if (!editor) return;
+
+        if (!this._tableToolbarEl) {
+            var bar = document.createElement('div');
+            bar.id = 'retorica-table-toolbar';
+            bar.setAttribute('contenteditable', 'false');
+            bar.style.cssText = [
+                'display:none;',
+                'position:fixed;',
+                'bottom:54px;',
+                'left:50%;',
+                'transform:translateX(-50%);',
+                'z-index:2600;',
+                'background:var(--bg-sidebar, #161925);',
+                'border:1px solid var(--border, #2d3748);',
+                'border-radius:12px;',
+                'padding:6px 8px;',
+                'box-shadow:0 8px 24px rgba(0,0,0,0.65);',
+                'max-width:96vw;',
+                'overflow-x:auto;',
+                'white-space:nowrap;',
+                'gap:6px;',
+                'align-items:center;'
+            ].join('');
+
+            var makeBtn = function(txt, title, fn) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.innerText = txt;
+                b.title = title;
+                b.style.cssText = [
+                    'background:var(--btn-3d-bg, #2d3244);',
+                    'color:var(--text-main, #f3f4f6);',
+                    'border:1px solid var(--border, #2d3748);',
+                    'border-radius:8px;',
+                    'padding:5px 8px;',
+                    'font-size:0.7rem;',
+                    'font-weight:bold;',
+                    'cursor:pointer;',
+                    'flex-shrink:0;'
+                ].join('');
+                b.onclick = function(ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    fn();
+                };
+                return b;
+            };
+
+            bar.appendChild(makeBtn('+ Fila', 'Agregar fila debajo', function() { self._tableAddRow(); }));
+            bar.appendChild(makeBtn('- Fila', 'Borrar fila actual', function() { self._tableDeleteRow(); }));
+            bar.appendChild(makeBtn('+ Col', 'Agregar columna a la derecha', function() { self._tableAddCol(); }));
+            bar.appendChild(makeBtn('- Col', 'Borrar columna actual', function() { self._tableDeleteCol(); }));
+            bar.appendChild(makeBtn('Borde', 'Grosor y color (celda o tabla)', function() { self._tableEditBorders(); }));
+            bar.appendChild(makeBtn('Celda', 'Vaciar o eliminar celda activa', function() { self._tableManageCell(); }));
+            bar.appendChild(makeBtn('✕', 'Cerrar barra de tabla', function() { self._hideTableToolbar(); }));
+
+            document.body.appendChild(bar);
+            this._tableToolbarEl = bar;
+        }
+
+        editor.addEventListener('click', function(e) {
+            var cell = e.target && e.target.closest ? e.target.closest('td, th') : null;
+            if (cell && editor.contains(cell)) {
+                self._activeTableCell = cell;
+                self._showTableToolbar();
+            } else if (!e.target.closest || !e.target.closest('#retorica-table-toolbar')) {
+                self._hideTableToolbar();
+            }
+        }, false);
+    },
+
+    _showTableToolbar: function() {
+        if (this._tableToolbarEl) {
+            this._tableToolbarEl.style.display = 'flex';
+        }
+    },
+
+    _hideTableToolbar: function() {
+        if (this._tableToolbarEl) {
+            this._tableToolbarEl.style.display = 'none';
+        }
+        this._activeTableCell = null;
+    },
+
+    _getCellBorderStyle: function(cell, fallbackTable) {
+        if (cell && cell.style && cell.style.border) {
+            return cell.style.border;
+        }
+        var bw = (fallbackTable && fallbackTable.getAttribute('data-border-w')) || '1';
+        var bc = (fallbackTable && fallbackTable.getAttribute('data-border-c')) || '#2d3748';
+        return bw + 'px solid ' + bc;
+    },
+
+    _tableAddRow: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var tr = cell.parentNode;
+        var table = tr ? tr.closest('table') : null;
+        if (!tr || !table) return;
+
+        var colCount = tr.cells.length || 1;
+        var newTr = document.createElement('tr');
+        for (var c = 0; c < colCount; c++) {
+            var refCell = tr.cells[c] || cell;
+            var td = document.createElement('td');
+            td.style.border = this._getCellBorderStyle(refCell, table);
+            td.style.padding = '8px';
+            td.style.minWidth = '30px';
+            td.innerHTML = '&nbsp;';
+            newTr.appendChild(td);
+        }
+
+        tr.parentNode.insertBefore(newTr, tr.nextSibling);
+        this.updateCounters();
+        this.triggerAutoSave();
+        this.notify("Fila agregada ✓");
+    },
+
+    _tableDeleteRow: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var tr = cell.parentNode;
+        var table = tr ? tr.closest('table') : null;
+        if (!tr || !table) return;
+
+        var allRows = table.rows;
+        if (allRows.length <= 1) {
+            if (table.parentNode) table.parentNode.removeChild(table);
+            this._hideTableToolbar();
+            this.notify("Tabla eliminada ✓");
+        } else {
+            var nextRow = tr.nextElementSibling || tr.previousElementSibling;
+            tr.parentNode.removeChild(tr);
+            this._activeTableCell = (nextRow && nextRow.cells && nextRow.cells[0]) ? nextRow.cells[0] : null;
+            this.notify("Fila eliminada ✓");
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+    },
+
+    _tableAddCol: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var tr = cell.parentNode;
+        var table = tr ? tr.closest('table') : null;
+        if (!tr || !table) return;
+
+        var colIdx = cell.cellIndex;
+        var rows = table.rows;
+        for (var r = 0; r < rows.length; r++) {
+            var row = rows[r];
+            var targetCell = row.cells[colIdx] || row.cells[row.cells.length - 1];
+            var td = document.createElement('td');
+            td.style.border = this._getCellBorderStyle(targetCell, table);
+            td.style.padding = '8px';
+            td.style.minWidth = '30px';
+            td.innerHTML = '&nbsp;';
+
+            if (targetCell && targetCell.nextSibling) {
+                row.insertBefore(td, targetCell.nextSibling);
+            } else {
+                row.appendChild(td);
+            }
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+        this.notify("Columna agregada ✓");
+    },
+
+    _tableDeleteCol: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var tr = cell.parentNode;
+        var table = tr ? tr.closest('table') : null;
+        if (!tr || !table) return;
+
+        var colIdx = cell.cellIndex;
+        var rows = table.rows;
+        if (!rows[0] || rows[0].cells.length <= 1) {
+            if (table.parentNode) table.parentNode.removeChild(table);
+            this._hideTableToolbar();
+            this.notify("Tabla eliminada ✓");
+        } else {
+            for (var r = 0; r < rows.length; r++) {
+                if (rows[r].cells[colIdx]) {
+                    rows[r].deleteCell(colIdx);
+                }
+            }
+            var fallbackCell = (tr.cells && tr.cells[Math.min(colIdx, tr.cells.length - 1)]) || null;
+            this._activeTableCell = fallbackCell;
+            this.notify("Columna eliminada ✓");
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+    },
+
+    _tableEditBorders: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var table = cell.closest ? cell.closest('table') : null;
+        if (!table) return;
+
+        var scope = prompt("Aplicar borde a: 1 = Solo esta celda, 2 = Toda la tabla", "1");
+        if (!scope) return;
+
+        var currentW = table.getAttribute('data-border-w') || '1';
+        var currentC = table.getAttribute('data-border-c') || '#2d3748';
+
+        var bw = prompt("Grosor del borde en px:", currentW);
+        if (bw === null || isNaN(parseInt(bw, 10)) || parseInt(bw, 10) < 0) return;
+
+        var bc = prompt("Color del borde (HEX o nombre, ej. #fbbf24 o #2d3748):", currentC);
+        if (!bc) return;
+
+        var borderCss = parseInt(bw, 10) + 'px solid ' + bc;
+
+        if (scope.trim() === '1') {
+            cell.style.border = borderCss;
+            this.notify("Borde de celda actualizado ✓");
+        } else {
+            table.setAttribute('data-border-w', String(parseInt(bw, 10)));
+            table.setAttribute('data-border-c', bc);
+            var allCells = table.querySelectorAll('td, th');
+            for (var i = 0; i < allCells.length; i++) {
+                allCells[i].style.border = borderCss;
+            }
+            this.notify("Borde de tabla actualizado ✓");
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+    },
+
+    _tableManageCell: function() {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var tr = cell.parentNode;
+        var table = tr ? tr.closest('table') : null;
+        if (!tr || !table) return;
+
+        var action = prompt("Celda activa: 1 = Vaciar contenido, 2 = Eliminar celda", "1");
+        if (!action) return;
+
+        if (action.trim() === '1') {
+            cell.innerHTML = '&nbsp;';
+            this.notify("Contenido de celda limpiado ✓");
+        } else if (action.trim() === '2') {
+            if (tr.cells.length > 1) {
+                var idx = cell.cellIndex;
+                tr.deleteCell(idx);
+                this._activeTableCell = tr.cells[Math.min(idx, tr.cells.length - 1)] || null;
+                this.notify("Celda eliminada ✓");
+            } else {
+                this._tableDeleteRow();
+                return;
+            }
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+    },
+    
     insertAdvancedTable: function() {
         var editor = document.getElementById('editor-body');
         if (!editor) return;
