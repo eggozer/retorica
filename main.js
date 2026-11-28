@@ -28,7 +28,7 @@ var RetoricaUI = {
             editor.oninput = function() {
                 RetoricaUI.updateCounters();
                 RetoricaUI.triggerAutoSave();
-                this.initTableEditor();
+                RetoricaUI.initTableEditor();
             };
 
             editor.addEventListener('paste', function(e) {
