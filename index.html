@@ -1048,12 +1048,12 @@
             if (langBtn) {
                 langBtn.style.animation = 'none';
                 void langBtn.offsetHeight;
-                langBtn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
-                setTimeout(function() {
-                    if (langBtn.style.animationName === 'flash-yellow-burst') {
-                        langBtn.style.animation = '';
-                    }
-                }, 1600);
+                langBtn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
+setTimeout(function() {
+    if (langBtn.style.animationName === 'flash-yellow-burst') {
+        langBtn.style.animation = '';
+    }
+}, 850);
                 return;
             }
 
