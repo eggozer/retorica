@@ -1058,28 +1058,28 @@ setTimeout(function() {
             }
 
             var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
-            if (btn) {
-                btn.style.animation = 'none';
-                void btn.offsetHeight;
-                btn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
+        if (btn) {
+            btn.style.animation = 'none';
+            void btn.offsetHeight;
+            btn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
 
-                var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
-                if (iconElem) {
-                    iconElem.classList.remove('flash-blue-fire');
-                    void iconElem.offsetHeight;
-                    iconElem.classList.add('flash-blue-fire');
-
-                    setTimeout(function() {
-                        iconElem.classList.remove('flash-blue-fire');
-                    }, 1000);
-                }
+            var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
+            if (iconElem) {
+                iconElem.classList.remove('flash-blue-fire');
+                void iconElem.offsetHeight;
+                iconElem.classList.add('flash-blue-fire');
 
                 setTimeout(function() {
-                    if (btn.style.animationName === 'flash-yellow-burst') {
-                        btn.style.animation = '';
-                    }
-                }, 1600);
+                    iconElem.classList.remove('flash-blue-fire');
+                }, 850);
             }
+
+            setTimeout(function() {
+                if (btn.style.animationName === 'flash-yellow-burst') {
+                    btn.style.animation = '';
+                }
+            }, 850);
+        }
         });
 
         var activeDragElement = null;
