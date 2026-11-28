@@ -712,10 +712,9 @@ var RetoricaAudio = {
         if (typeof RetoricaUI !== 'undefined') {
             RetoricaUI.updateCounters();
             RetoricaUI.triggerAutoSave();
-        }
-    },
+   }
 };
-    
+
 // Listener global de respaldo de foco en inputs para evitar saltos indeseados
 document.addEventListener('DOMContentLoaded', function() {
     var titleInput = document.getElementById('editor-title');
