@@ -1067,13 +1067,18 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
     <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // 1. Animación sincronizada: Borde amarillo + Icono Azul Fuego (1.0s exacto)
+    // 1. Animación sincronizada en tono dorado (1.5s) + icono (1.0s)
     document.addEventListener('pointerdown', (e) => {
         const langBtn = e.target.closest('#accordion-languages .btn-round-3d');
         if (langBtn) {
             langBtn.style.animation = 'none';
             langBtn.offsetHeight;
-            langBtn.style.animation = 'flash-yellow-burst 0.4s ease-in-out 1';
+            langBtn.style.animation = 'flash-yellow-burst 1.5s ease-in-out 1';
+            setTimeout(() => {
+                if (langBtn.style.animationName === 'flash-yellow-burst') {
+                    langBtn.style.animation = '';
+                }
+            }, 1500);
             return;
         }
 
@@ -1081,9 +1086,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (btn) {
             btn.style.animation = 'none';
             btn.offsetHeight;
-            btn.style.animation = 'flash-yellow-burst 0.5s ease-in-out 1';
+            btn.style.animation = 'flash-yellow-burst 1.5s ease-in-out 1';
 
-            // Selecciona el icono SVG nativo del botón
             const iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
             if (iconElem) {
                 iconElem.classList.remove('flash-blue-fire');
@@ -1094,6 +1098,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     iconElem.classList.remove('flash-blue-fire');
                 }, 1000);
             }
+
+            setTimeout(() => {
+                if (btn.style.animationName === 'flash-yellow-burst') {
+                    btn.style.animation = '';
+                }
+            }, 1500);
         }
     });
 
@@ -1119,10 +1129,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             elem.addEventListener('pointerdown', (e) => {
                 if (e.target.closest('button')) return;
-                
+
                 activeDragElement = elem;
                 let rect = elem.getBoundingClientRect();
-                
+
                 if (!elem.style.left || elem.style.transform.includes('translateX')) {
                     elem.style.setProperty('left', rect.left + 'px', 'important');
                     elem.style.setProperty('top', rect.top + 'px', 'important');
@@ -1133,7 +1143,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 startY = e.clientY;
                 initialLeft = elem.offsetLeft;
                 initialTop = elem.offsetTop;
-                
+
                 elem.setPointerCapture(e.pointerId);
                 e.preventDefault();
             });
@@ -1160,42 +1170,11 @@ document.addEventListener('DOMContentLoaded', () => {
             elem.addEventListener('pointerup', (e) => {
                 if (activeDragElement === elem) {
                     activeDragElement = null;
-                    try { elem.releasePointerCapture(e.pointerId); } catch(err) {}
+                    try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
                 }
             });
         }
     };
-});
- </script>
-    <script>
-document.addEventListener('DOMContentLoaded', () => {
-    const scrollArea = document.querySelector('.menu-scroll-area');
-    if (scrollArea) {
-        let touchStartX = 0;
-        let touchStartScrollLeft = 0;
-        let isDraggingScroll = false;
-
-        scrollArea.addEventListener('touchstart', (e) => {
-            if (!e.touches || e.touches.length !== 1) return;
-            touchStartX = e.touches[0].clientX;
-            touchStartScrollLeft = scrollArea.scrollLeft;
-            isDraggingScroll = true;
-        }, { passive: true });
-
-        scrollArea.addEventListener('touchmove', (e) => {
-            if (!isDraggingScroll || !e.touches || e.touches.length !== 1) return;
-            const currentX = e.touches[0].clientX;
-            const deltaX = currentX - touchStartX;
-            scrollArea.scrollLeft = touchStartScrollLeft - deltaX;
-        }, { passive: true });
-
-        const endTouchScroll = () => {
-            isDraggingScroll = false;
-        };
-
-        scrollArea.addEventListener('touchend', endTouchScroll, { passive: true });
-        scrollArea.addEventListener('touchcancel', endTouchScroll, { passive: true });
-    }
 });
 </script>
 </body>
