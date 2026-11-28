@@ -245,15 +245,18 @@ _activeTableCell: null,
             this._tableToolbarEl = bar;
         }
 
-        editor.addEventListener('click', function(e) {
-            var cell = e.target && e.target.closest ? e.target.closest('td, th') : null;
-            if (cell && editor.contains(cell)) {
-                self._activeTableCell = cell;
-                self._showTableToolbar();
-            } else if (!e.target.closest || !e.target.closest('#retorica-table-toolbar')) {
-                self._hideTableToolbar();
-            }
-        }, false);
+        if (!this._tableClickBound) {
+            this._tableClickBound = true;
+            editor.addEventListener('click', function(e) {
+                var cell = e.target && e.target.closest ? e.target.closest('td, th') : null;
+                if (cell && editor.contains(cell)) {
+                    self._activeTableCell = cell;
+                    self._showTableToolbar();
+                } else if (!e.target.closest || !e.target.closest('#retorica-table-toolbar')) {
+                    self._hideTableToolbar();
+                }
+            }, false);
+        }
     },
 
     _showTableToolbar: function() {
