@@ -1066,61 +1066,47 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
     <script>
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Animación sincronizada en tono dorado (1.5s) + icono (1.0s)
-    document.addEventListener('pointerdown', (e) => {
-        const langBtn = e.target.closest('#accordion-languages .btn-round-3d');
+document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('pointerdown', function(e) {
+        var langBtn = e.target.closest ? e.target.closest('#accordion-languages .btn-round-3d') : null;
         if (langBtn) {
             langBtn.style.animation = 'none';
-            langBtn.offsetHeight;
-            langBtn.style.animation = 'flash-yellow-burst 1.5s ease-in-out 1';
-            setTimeout(() => {
+            void langBtn.offsetHeight;
+            langBtn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
+            setTimeout(function() {
                 if (langBtn.style.animationName === 'flash-yellow-burst') {
                     langBtn.style.animation = '';
                 }
-            }, 1500);
+            }, 1600);
             return;
         }
 
-        const btn = e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d');
+        var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
         if (btn) {
             btn.style.animation = 'none';
-            btn.offsetHeight;
-            btn.style.animation = 'flash-yellow-burst 1.5s ease-in-out 1';
+            void btn.offsetHeight;
+            btn.style.animation = 'flash-yellow-burst 1.6s ease-in-out 1';
 
-            const iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
+            var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
             if (iconElem) {
                 iconElem.classList.remove('flash-blue-fire');
                 void iconElem.offsetHeight;
                 iconElem.classList.add('flash-blue-fire');
 
-                setTimeout(() => {
+                setTimeout(function() {
                     iconElem.classList.remove('flash-blue-fire');
                 }, 1000);
             }
 
-            setTimeout(() => {
+            setTimeout(function() {
                 if (btn.style.animationName === 'flash-yellow-burst') {
                     btn.style.animation = '';
                 }
-            }, 1500);
+            }, 1600);
         }
     });
-
-    // 2. Sistema global de arrastre y memoria de posición para submenús
-    let activeDragElement = null;
-    let startX = 0, startY = 0;
-    let initialLeft = 0, initialTop = 0;
-
-    function applySavedPosition(elem) {
-        let savedX = localStorage.getItem('retorica_menu_pos_x');
-        let savedY = localStorage.getItem('retorica_menu_pos_y');
-        if (savedX !== null && savedY !== null) {
-            elem.style.setProperty('left', savedX + 'px', 'important');
-            elem.style.setProperty('top', savedY + 'px', 'important');
-            elem.style.setProperty('transform', 'none', 'important');
-        }
-    }
+});
+</script>
 
     window.RetoricaDragManager = {
         initElement: function(elem) {
