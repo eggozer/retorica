@@ -141,16 +141,33 @@ var RetoricaI18n = {
     init: function() {
         var rawSysLang = (navigator.language || (navigator.languages && navigator.languages[0]) || 'en-GB').toLowerCase();
         
-        // Mapeo exhaustivo de prefijos e idiomas
-        var match = this.langsOrder.find(function(l) { return l.toLowerCase() === rawSysLang; });
+        // Mapeo exhaustivo de prefijos e idiomas (compatible con ES5)
+        var match = null;
+        var i;
+        for (i = 0; i < this.langsOrder.length; i++) {
+            if (this.langsOrder[i].toLowerCase() === rawSysLang) {
+                match = this.langsOrder[i];
+                break;
+            }
+        }
+
         if (!match) {
             var sysCode = rawSysLang.split('-')[0];
-            if (sysCode === 'es') match = 'es-MX';
-            else if (sysCode === 'zh') match = (rawSysLang.includes('hk') || rawSysLang.includes('tw') || rawSysLang.includes('yue')) ? 'zh-HK' : 'zh-CN';
-            else if (sysCode === 'pt') match = 'pt-PT';
-            else if (sysCode === 'en') match = 'en-GB';
-            else {
-                match = this.langsOrder.find(function(l) { return l.toLowerCase().startsWith(sysCode); });
+            if (sysCode === 'es') {
+                match = 'es-MX';
+            } else if (sysCode === 'zh') {
+                match = (rawSysLang.indexOf('hk') !== -1 || rawSysLang.indexOf('tw') !== -1 || rawSysLang.indexOf('yue') !== -1) ? 'zh-HK' : 'zh-CN';
+            } else if (sysCode === 'pt') {
+                match = 'pt-PT';
+            } else if (sysCode === 'en') {
+                match = 'en-GB';
+            } else {
+                for (i = 0; i < this.langsOrder.length; i++) {
+                    if (this.langsOrder[i].toLowerCase().indexOf(sysCode) === 0) {
+                        match = this.langsOrder[i];
+                        break;
+                    }
+                }
             }
         }
 
