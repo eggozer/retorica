@@ -213,42 +213,19 @@ _activeTableCell: null,
         if (!this._tableToolbarEl) {
             var bar = document.createElement('div');
             bar.id = 'retorica-table-toolbar';
+            bar.className = 'retorica-table-toolbar';
             bar.setAttribute('contenteditable', 'false');
-            bar.style.cssText = [
-                'display:none;',
-                'position:fixed;',
-                'bottom:54px;',
-                'left:50%;',
-                'transform:translateX(-50%);',
-                'z-index:2600;',
-                'background:var(--bg-sidebar, #161925);',
-                'border:1px solid var(--border, #2d3748);',
-                'border-radius:12px;',
-                'padding:6px 8px;',
-                'box-shadow:0 8px 24px rgba(0,0,0,0.65);',
-                'max-width:96vw;',
-                'overflow-x:auto;',
-                'white-space:nowrap;'
-            ].join('');
 
-            var makeBtn = function(txt, title, fn) {
+            var makeRoundTableBtn = function(labelText, useMarquee, title, svgPath, fn) {
+                var wrap = document.createElement('div');
+                wrap.className = 'btn-wrapper-3d';
+
                 var b = document.createElement('button');
                 b.type = 'button';
-                b.innerText = txt;
+                b.className = 'btn-round-3d';
                 b.title = title;
-                b.style.cssText = [
-                    'display:inline-block;',
-                    'vertical-align:middle;',
-                    'margin-right:6px;',
-                    'background:var(--btn-3d-bg, #2d3244);',
-                    'color:var(--text-main, #f3f4f6);',
-                    'border:1px solid var(--border, #2d3748);',
-                    'border-radius:8px;',
-                    'padding:5px 8px;',
-                    'font-size:0.7rem;',
-                    'font-weight:bold;',
-                    'cursor:pointer;'
-                ].join('');
+                b.setAttribute('aria-label', title);
+                b.innerHTML = '<svg class="svg-retorica-icon" viewBox="0 0 24 24">' + svgPath + '</svg>';
                 b.onclick = function(ev) {
                     if (ev) {
                         if (ev.preventDefault) ev.preventDefault();
@@ -256,27 +233,36 @@ _activeTableCell: null,
                     }
                     fn();
                 };
-                return b;
+
+                var lbl = document.createElement('div');
+                lbl.className = 'btn-label-3d';
+                if (useMarquee) {
+                    lbl.innerHTML = '<span class="scroll-txt">' + labelText + '</span>';
+                } else {
+                    lbl.innerText = labelText;
+                }
+
+                wrap.appendChild(b);
+                wrap.appendChild(lbl);
+                return wrap;
             };
 
-            bar.appendChild(makeBtn('+ Fila', 'Agregar fila debajo', function() { self._tableAddRow(); }));
-            bar.appendChild(makeBtn('- Fila', 'Borrar fila actual', function() { self._tableDeleteRow(); }));
-            bar.appendChild(makeBtn('+ Col', 'Agregar columna a la derecha', function() { self._tableAddCol(); }));
-            bar.appendChild(makeBtn('- Col', 'Borrar columna actual', function() { self._tableDeleteCol(); }));
-            bar.appendChild(makeBtn('Borde', 'Grosor y color (celda o tabla)', function() { self._tableEditBorders(); }));
-            bar.appendChild(makeBtn('Celda', 'Vaciar o eliminar celda activa', function() { self._tableManageCell(); }));
-            bar.appendChild(makeBtn('Borrar Tabla', 'Eliminar toda la tabla activa', function() { self._tableDeleteTable(); }));
-            bar.appendChild(makeBtn('Izq', 'Alinear izquierda', function() { self._tableSetTextAlign('left'); }));
-            bar.appendChild(makeBtn('Centrar', 'Centrar texto', function() { self._tableSetTextAlign('center'); }));
-            bar.appendChild(makeBtn('Der', 'Alinear derecha', function() { self._tableSetTextAlign('right'); }));
-            bar.appendChild(makeBtn('Justif', 'Justificar texto', function() { self._tableSetTextAlign('justify'); }));
-            bar.appendChild(makeBtn('Arriba', 'Alinear arriba', function() { self._tableSetVerticalAlign('top'); }));
-            bar.appendChild(makeBtn('Medio', 'Alinear al medio', function() { self._tableSetVerticalAlign('middle'); }));
-            bar.appendChild(makeBtn('Abajo', 'Alinear abajo', function() { self._tableSetVerticalAlign('bottom'); }));
-            bar.appendChild(makeBtn('Autoajustar', 'Autoajustar al contenido / ancho completo', function() { self._tableToggleAutoFit(); }));
-            var closeBtn = makeBtn('✕', 'Cerrar barra de tabla', function() { self._hideTableToolbar(); });
-            closeBtn.style.marginRight = '0';
-            bar.appendChild(closeBtn);
+            bar.appendChild(makeRoundTableBtn('+ Fila', false, 'Agregar fila debajo', '<path d="M4 6h16v4H4V6zm0 6h16v2H4v-2zm7 4h2v3h3v2h-3v3h-2v-3H8v-2h3v-3z"/>', function() { self._tableAddRow(); }));
+            bar.appendChild(makeRoundTableBtn('- Fila', false, 'Borrar fila actual', '<path d="M4 6h16v4H4V6zm0 6h16v2H4v-2zm5 6h6v2H9v-2z"/>', function() { self._tableDeleteRow(); }));
+            bar.appendChild(makeRoundTableBtn('+ Col', false, 'Agregar columna a la derecha', '<path d="M6 4h4v16H6V4zm6 0h2v16h-2V4zm5 7h3v-3h2v3h3v2h-3v3h-2v-3h-3v-2z"/>', function() { self._tableAddCol(); }));
+            bar.appendChild(makeRoundTableBtn('- Col', false, 'Borrar columna actual', '<path d="M6 4h4v16H6V4zm6 0h2v16h-2V4zm6 7h5v2h-5v-2z"/>', function() { self._tableDeleteCol(); }));
+            bar.appendChild(makeRoundTableBtn('Borde', false, 'Grosor y color (celda o tabla)', '<path d="M3 3v18h18V3H3zm16 16H5V5h14v14zM7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z"/>', function() { self._tableEditBorders(); }));
+            bar.appendChild(makeRoundTableBtn('Celda', false, 'Vaciar o eliminar celda activa', '<path d="M4 4h16v16H4V4zm2 2v12h12V6H6zm3 3h6v6H9V9z"/>', function() { self._tableManageCell(); }));
+            bar.appendChild(makeRoundTableBtn('Izquierda', true, 'Alinear izquierda', '<path d="M3 5h18v2H3V5zm0 4h12v2H3V9zm0 4h18v2H3v-2zm0 4h12v2H3v-2z"/>', function() { self._tableSetTextAlign('left'); }));
+            bar.appendChild(makeRoundTableBtn('Centrar', false, 'Centrar texto', '<path d="M3 5h18v2H3V5zm3 4h12v2H6V9zm-3 4h18v2H3v-2zm3 4h12v2H6v-2z"/>', function() { self._tableSetTextAlign('center'); }));
+            bar.appendChild(makeRoundTableBtn('Derecha', false, 'Alinear derecha', '<path d="M3 5h18v2H3V5zm6 4h12v2H9V9zm-6 4h18v2H3v-2zm6 4h12v2H9v-2z"/>', function() { self._tableSetTextAlign('right'); }));
+            bar.appendChild(makeRoundTableBtn('Justificar', true, 'Justificar texto', '<path d="M3 5h18v2H3V5zm0 4h18v2H3V9zm0 4h18v2H3v-2zm0 4h18v2H3v-2z"/>', function() { self._tableSetTextAlign('justify'); }));
+            bar.appendChild(makeRoundTableBtn('Arriba', false, 'Alinear arriba', '<path d="M4 4h16v2H4V4zm8 4l-5 5h3v7h4v-7h3l-5-5z"/>', function() { self._tableSetVerticalAlign('top'); }));
+            bar.appendChild(makeRoundTableBtn('Medio', false, 'Alinear al medio', '<path d="M12 3l-4 4h3v4h2V7h3l-4-4zM4 11h16v2H4v-2zm9 6v-4h-2v4H8l4 4 4-4h-3z"/>', function() { self._tableSetVerticalAlign('middle'); }));
+            bar.appendChild(makeRoundTableBtn('Abajo', false, 'Alinear abajo', '<path d="M14 4h-4v7H7l5 5 5-5h-3V4zM4 18h16v2H4v-2z"/>', function() { self._tableSetVerticalAlign('bottom'); }));
+            bar.appendChild(makeRoundTableBtn('Autoajustar', true, 'Autoajustar al contenido / ancho completo', '<path d="M4 6h4v2H6v8h2v2H4V6zm16 0v12h-4v-2h2V8h-2V6h4zm-11 5h6v2H9v-2z"/>', function() { self._tableToggleAutoFit(); }));
+            bar.appendChild(makeRoundTableBtn('Borrar Tabla', true, 'Eliminar toda la tabla activa', '<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>', function() { self._tableDeleteTable(); }));
+            bar.appendChild(makeRoundTableBtn('Cerrar', false, 'Cerrar barra de tabla', '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>', function() { self._hideTableToolbar(); }));
 
             document.body.appendChild(bar);
             this._tableToolbarEl = bar;
@@ -287,8 +273,8 @@ _activeTableCell: null,
             editor.addEventListener('click', function(e) {
                 var target = e && e.target ? e.target : null;
                 var cell = self._closestByTag(target, ['TD', 'TH']);
-                var inToolbar = self._closestByTag(target, ['DIV']) && self._closestByTag(target, ['DIV']).id === 'retorica-table-toolbar';
-                if (!inToolbar && self._tableToolbarEl && target) {
+                var inToolbar = false;
+                if (self._tableToolbarEl && target) {
                     var p = target;
                     while (p) {
                         if (p === self._tableToolbarEl) {
@@ -311,12 +297,16 @@ _activeTableCell: null,
 
     _showTableToolbar: function() {
         if (this._tableToolbarEl) {
+            if (this._tableToolbarEl.className.indexOf('is-visible') === -1) {
+                this._tableToolbarEl.className += ' is-visible';
+            }
             this._tableToolbarEl.style.display = 'block';
         }
     },
 
     _hideTableToolbar: function() {
         if (this._tableToolbarEl) {
+            this._tableToolbarEl.className = this._tableToolbarEl.className.replace(/\s*is-visible\b/g, '');
             this._tableToolbarEl.style.display = 'none';
         }
         this._activeTableCell = null;
