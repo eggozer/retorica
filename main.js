@@ -547,7 +547,126 @@ _activeTableCell: null,
         this.updateCounters();
         this.triggerAutoSave();
     },
-   
+
+_resolveTableScopeCells: function(table, cell, askScope) {
+        if (!table || !cell) return [];
+        var mode = 'cell';
+        if (askScope) {
+            var opt = prompt("Aplicar a: 1 = Celda actual, 2 = Toda la fila, 3 = Toda la tabla", "1");
+            if (opt === null) return null;
+            var clean = String(opt).replace(/^\s+|\s+$/g, '');
+            if (clean === '2') mode = 'row';
+            else if (clean === '3') mode = 'table';
+        }
+
+        var list = [];
+        if (mode === 'cell') {
+            list.push(cell);
+        } else if (mode === 'row') {
+            var tr = this._closestByTag(cell, ['TR']);
+            if (tr && tr.cells) {
+                for (var i = 0; i < tr.cells.length; i++) {
+                    list.push(tr.cells[i]);
+                }
+            }
+        } else {
+            var all = table.getElementsByTagName ? table.getElementsByTagName('td') : table.querySelectorAll('td, th');
+            for (var j = 0; j < all.length; j++) {
+                list.push(all[j]);
+            }
+            if (table.getElementsByTagName) {
+                var ths = table.getElementsByTagName('th');
+                for (var k = 0; k < ths.length; k++) {
+                    list.push(ths[k]);
+                }
+            }
+        }
+        return list;
+    },
+
+    _tableSetTextAlign: function(alignValue) {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var table = this._closestByTag(cell, ['TABLE']);
+        if (!table) return;
+
+        var targets = this._resolveTableScopeCells(table, cell, true);
+        if (!targets) return;
+
+        for (var i = 0; i < targets.length; i++) {
+            targets[i].style.textAlign = alignValue;
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+        this.notify("Alineación horizontal aplicada ✓");
+    },
+
+    _tableSetVerticalAlign: function(vAlignValue) {
+        var cell = this._activeTableCell;
+        if (!cell) return;
+        var table = this._closestByTag(cell, ['TABLE']);
+        if (!table) return;
+
+        var targets = this._resolveTableScopeCells(table, cell, true);
+        if (!targets) return;
+
+        for (var i = 0; i < targets.length; i++) {
+            targets[i].style.verticalAlign = vAlignValue;
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+        this.notify("Alineación vertical aplicada ✓");
+    },
+
+    _tableToggleAutoFit: function() {
+        var cell = this._activeTableCell;
+        var table = cell ? this._closestByTag(cell, ['TABLE']) : null;
+        if (!table) {
+            var editor = document.getElementById('editor-body');
+            table = editor && editor.getElementsByTagName ? editor.getElementsByTagName('table')[0] : null;
+        }
+        if (!table) return;
+
+        var isAutoFit = table.getAttribute('data-autofit') === '1';
+        var cells = [];
+        if (table.getElementsByTagName) {
+            var tds = table.getElementsByTagName('td');
+            var ths = table.getElementsByTagName('th');
+            for (var i = 0; i < tds.length; i++) cells.push(tds[i]);
+            for (var j = 0; j < ths.length; j++) cells.push(ths[j]);
+        }
+
+        if (!isAutoFit) {
+            table.setAttribute('data-autofit', '1');
+            table.style.width = 'auto';
+            table.style.maxWidth = '100%';
+            table.style.tableLayout = 'auto';
+            for (var k = 0; k < cells.length; k++) {
+                cells[k].style.width = 'auto';
+                cells[k].style.minWidth = '0';
+                cells[k].style.whiteSpace = 'nowrap';
+            }
+            this.notify("Autoajuste al contenido activado ✓");
+        } else {
+            table.setAttribute('data-autofit', '0');
+            table.style.width = '100%';
+            table.style.maxWidth = '100%';
+            table.style.tableLayout = 'auto';
+            for (var m = 0; m < cells.length; m++) {
+                cells[m].style.width = '';
+                cells[m].style.minWidth = '30px';
+                cells[m].style.whiteSpace = 'normal';
+                cells[m].style.wordBreak = 'break-word';
+            }
+            this.notify("Ancho completo restaurado ✓");
+        }
+
+        this.updateCounters();
+        this.triggerAutoSave();
+    },
+    
     insertAdvancedTable: function() {
         var editor = document.getElementById('editor-body');
         if (!editor) return;
