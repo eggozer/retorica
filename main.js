@@ -266,6 +266,14 @@ _activeTableCell: null,
             bar.appendChild(makeBtn('Borde', 'Grosor y color (celda o tabla)', function() { self._tableEditBorders(); }));
             bar.appendChild(makeBtn('Celda', 'Vaciar o eliminar celda activa', function() { self._tableManageCell(); }));
             bar.appendChild(makeBtn('Borrar Tabla', 'Eliminar toda la tabla activa', function() { self._tableDeleteTable(); }));
+            bar.appendChild(makeBtn('Izq', 'Alinear izquierda', function() { self._tableSetTextAlign('left'); }));
+            bar.appendChild(makeBtn('Centrar', 'Centrar texto', function() { self._tableSetTextAlign('center'); }));
+            bar.appendChild(makeBtn('Der', 'Alinear derecha', function() { self._tableSetTextAlign('right'); }));
+            bar.appendChild(makeBtn('Justif', 'Justificar texto', function() { self._tableSetTextAlign('justify'); }));
+            bar.appendChild(makeBtn('Arriba', 'Alinear arriba', function() { self._tableSetVerticalAlign('top'); }));
+            bar.appendChild(makeBtn('Medio', 'Alinear al medio', function() { self._tableSetVerticalAlign('middle'); }));
+            bar.appendChild(makeBtn('Abajo', 'Alinear abajo', function() { self._tableSetVerticalAlign('bottom'); }));
+            bar.appendChild(makeBtn('Autoajustar', 'Autoajustar al contenido / ancho completo', function() { self._tableToggleAutoFit(); }));
             var closeBtn = makeBtn('✕', 'Cerrar barra de tabla', function() { self._hideTableToolbar(); });
             closeBtn.style.marginRight = '0';
             bar.appendChild(closeBtn);
