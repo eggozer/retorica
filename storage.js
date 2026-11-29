@@ -313,8 +313,8 @@ var RetoricaStorage = {
         if (typeof window.RetoricaDragManager !== 'undefined') {
             window.RetoricaDragManager.initElement(toast);
         } else {
-            let savedX = localStorage.getItem('retorica_menu_pos_x');
-            let savedY = localStorage.getItem('retorica_menu_pos_y');
+            var savedX = localStorage.getItem('retorica_menu_pos_x');
+            var savedY = localStorage.getItem('retorica_menu_pos_y');
             if (savedX !== null && savedY !== null) {
                 toast.style.left = savedX + 'px';
                 toast.style.top = savedY + 'px';
