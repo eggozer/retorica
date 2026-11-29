@@ -698,7 +698,25 @@ _resolveTableScopeCells: function(table, cell, askScope) {
         tableHTML += '</table><br>';
 
         editor.focus();
-        document.execCommand('insertHTML', false, tableHTML);
+        var inserted = false;
+        if (typeof document.execCommand === 'function') {
+            try {
+                inserted = document.execCommand('insertHTML', false, tableHTML);
+            } catch (err) {
+                inserted = false;
+            }
+        }
+
+        if (!inserted) {
+            var tempWrap = document.createElement('div');
+            tempWrap.innerHTML = tableHTML;
+            var frag = document.createDocumentFragment();
+            while (tempWrap.firstChild) {
+                frag.appendChild(tempWrap.firstChild);
+            }
+            editor.appendChild(frag);
+        }
+
         this.initTableEditor();
         this.updateCounters();
         this.triggerAutoSave();
