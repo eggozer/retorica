@@ -375,13 +375,62 @@ var RetoricaI18n = {
                 if (typeof RetoricaUI !== 'undefined') RetoricaUI.updateCounters();
             });
         } 
-        // Si no hay texto seleccionado, traducir todo el documento
+        // Si no hay texto seleccionado, traducir todo el documento sin destruir tablas ni tarjetas de audio
         else if (currentBodyText.trim().length > 0) {
+            var hasRichBlocks = editor.querySelector('table, .retorica-audio-card');
             this.translateSegment(currentBodyText, targetClean, function(translated) {
-                editor.innerText = translated;
+                if (!hasRichBlocks) {
+                    editor.innerText = translated;
+                } else if (typeof RetoricaUI !== 'undefined' && RetoricaUI.notify) {
+                    RetoricaUI.notify("Traducción lista en portapapeles/texto; selecciona un fragmento para conservar bloques.");
+                }
                 if (typeof RetoricaUI !== 'undefined') RetoricaUI.updateCounters();
             });
         }
+```[cite: 13]
+
+#### C) En `translateSegment()` — Usar `indexOf` y respaldo con `XMLHttpRequest`
+Cambia `translateSegment` por:
+
+```javascript
+    translateSegment: function(text, targetLang, callback) {
+        var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=autodetect|" + targetLang;
+
+        function handleResponse(data) {
+            if (data && data.responseData && data.responseStatus === 200) {
+                var translatedText = data.responseData.translatedText;
+                if (translatedText && translatedText.indexOf("INVALID SOURCE") === -1) {
+                    callback(translatedText);
+                }
+            }
+        }
+
+        if (typeof fetch === 'function') {
+            fetch(url)
+                .then(function(res) { return res.json(); })
+                .then(handleResponse)
+                .catch(function(err) {
+                    console.warn("Traducción omitida:", err);
+                });
+        } else if (typeof XMLHttpRequest !== 'undefined') {
+            try {
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', url, true);
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
+                        try {
+                            handleResponse(JSON.parse(xhr.responseText));
+                        } catch (parseErr) {
+                            console.warn("Error al parsear traducción:", parseErr);
+                        }
+                    }
+                };
+                xhr.send();
+            } catch (xhrErr) {
+                console.warn("Traducción omitida:", xhrErr);
+            }
+        }
+    }
     },
 
     translateSegment: function(text, targetLang, callback) {
