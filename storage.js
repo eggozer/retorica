@@ -208,7 +208,9 @@ var RetoricaStorage = {
 
                 if (titleInput) titleInput.value = doc.title || '';
                 if (bodyInput) bodyInput.innerHTML = doc.body || '';
-
+                if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI.initTableEditor === 'function') {
+                    RetoricaUI.initTableEditor();
+                }
                 localStorage.setItem('retorica_last_doc_id', doc.id);
 
                 if (typeof RetoricaUI !== 'undefined') {
