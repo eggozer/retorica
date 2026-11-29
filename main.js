@@ -181,6 +181,30 @@ var RetoricaUI = {
 _activeTableCell: null,
     _tableToolbarEl: null,
 
+    _closestByTag: function(node, tagList) {
+        var curr = node;
+        while (curr && curr.nodeType === 1) {
+            var tag = (curr.tagName || '').toUpperCase();
+            for (var i = 0; i < tagList.length; i++) {
+                if (tag === tagList[i]) return curr;
+            }
+            if (tag === 'DIV' && curr.id === 'editor-body') break;
+            curr = curr.parentNode;
+        }
+        return null;
+    },
+
+    _adjacentRow: function(tr, dir) {
+        var curr = tr ? (dir === -1 ? tr.previousSibling : tr.nextSibling) : null;
+        while (curr) {
+            if (curr.nodeType === 1 && (curr.tagName || '').toUpperCase() === 'TR') {
+                return curr;
+            }
+            curr = dir === -1 ? curr.previousSibling : curr.nextSibling;
+        }
+        return null;
+    },
+
     initTableEditor: function() {
         var editor = document.getElementById('editor-body');
         var self = this;
@@ -204,9 +228,7 @@ _activeTableCell: null,
                 'box-shadow:0 8px 24px rgba(0,0,0,0.65);',
                 'max-width:96vw;',
                 'overflow-x:auto;',
-                'white-space:nowrap;',
-                'gap:6px;',
-                'align-items:center;'
+                'white-space:nowrap;'
             ].join('');
 
             var makeBtn = function(txt, title, fn) {
@@ -215,6 +237,9 @@ _activeTableCell: null,
                 b.innerText = txt;
                 b.title = title;
                 b.style.cssText = [
+                    'display:inline-block;',
+                    'vertical-align:middle;',
+                    'margin-right:6px;',
                     'background:var(--btn-3d-bg, #2d3244);',
                     'color:var(--text-main, #f3f4f6);',
                     'border:1px solid var(--border, #2d3748);',
@@ -222,12 +247,13 @@ _activeTableCell: null,
                     'padding:5px 8px;',
                     'font-size:0.7rem;',
                     'font-weight:bold;',
-                    'cursor:pointer;',
-                    'flex-shrink:0;'
+                    'cursor:pointer;'
                 ].join('');
                 b.onclick = function(ev) {
-                    ev.preventDefault();
-                    ev.stopPropagation();
+                    if (ev) {
+                        if (ev.preventDefault) ev.preventDefault();
+                        if (ev.stopPropagation) ev.stopPropagation();
+                    }
                     fn();
                 };
                 return b;
@@ -239,7 +265,10 @@ _activeTableCell: null,
             bar.appendChild(makeBtn('- Col', 'Borrar columna actual', function() { self._tableDeleteCol(); }));
             bar.appendChild(makeBtn('Borde', 'Grosor y color (celda o tabla)', function() { self._tableEditBorders(); }));
             bar.appendChild(makeBtn('Celda', 'Vaciar o eliminar celda activa', function() { self._tableManageCell(); }));
-            bar.appendChild(makeBtn('✕', 'Cerrar barra de tabla', function() { self._hideTableToolbar(); }));
+            bar.appendChild(makeBtn('Borrar Tabla', 'Eliminar toda la tabla activa', function() { self._tableDeleteTable(); }));
+            var closeBtn = makeBtn('✕', 'Cerrar barra de tabla', function() { self._hideTableToolbar(); });
+            closeBtn.style.marginRight = '0';
+            bar.appendChild(closeBtn);
 
             document.body.appendChild(bar);
             this._tableToolbarEl = bar;
@@ -248,11 +277,24 @@ _activeTableCell: null,
         if (!this._tableClickBound) {
             this._tableClickBound = true;
             editor.addEventListener('click', function(e) {
-                var cell = e.target && e.target.closest ? e.target.closest('td, th') : null;
+                var target = e && e.target ? e.target : null;
+                var cell = self._closestByTag(target, ['TD', 'TH']);
+                var inToolbar = self._closestByTag(target, ['DIV']) && self._closestByTag(target, ['DIV']).id === 'retorica-table-toolbar';
+                if (!inToolbar && self._tableToolbarEl && target) {
+                    var p = target;
+                    while (p) {
+                        if (p === self._tableToolbarEl) {
+                            inToolbar = true;
+                            break;
+                        }
+                        p = p.parentNode;
+                    }
+                }
+
                 if (cell && editor.contains(cell)) {
                     self._activeTableCell = cell;
                     self._showTableToolbar();
-                } else if (!e.target.closest || !e.target.closest('#retorica-table-toolbar')) {
+                } else if (!inToolbar) {
                     self._hideTableToolbar();
                 }
             }, false);
@@ -261,7 +303,7 @@ _activeTableCell: null,
 
     _showTableToolbar: function() {
         if (this._tableToolbarEl) {
-            this._tableToolbarEl.style.display = 'flex';
+            this._tableToolbarEl.style.display = 'block';
         }
     },
 
@@ -270,6 +312,38 @@ _activeTableCell: null,
             this._tableToolbarEl.style.display = 'none';
         }
         this._activeTableCell = null;
+    },
+
+    _removeTableElement: function(table) {
+        if (!table) return;
+        var nextSibling = table.nextSibling;
+        if (table.parentNode) {
+            table.parentNode.removeChild(table);
+        }
+        this._hideTableToolbar();
+        var editor = document.getElementById('editor-body');
+        if (editor) {
+            if (!nextSibling && editor.childNodes.length === 0) {
+                editor.innerHTML = '';
+            }
+            if (editor.focus) {
+                try { editor.focus(); } catch (err) {}
+            }
+        }
+        this.updateCounters();
+        this.triggerAutoSave();
+        this.notify("Tabla eliminada ✓");
+    },
+
+    _tableDeleteTable: function() {
+        var cell = this._activeTableCell;
+        var table = cell ? this._closestByTag(cell, ['TABLE']) : null;
+        if (!table) {
+            var editor = document.getElementById('editor-body');
+            table = editor ? editor.querySelector('table') : null;
+        }
+        if (!table) return;
+        this._removeTableElement(table);
     },
 
     _getCellBorderStyle: function(cell, fallbackTable) {
@@ -284,14 +358,15 @@ _activeTableCell: null,
     _tableAddRow: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var tr = cell.parentNode;
-        var table = tr ? tr.closest('table') : null;
+        var tr = this._closestByTag(cell, ['TR']);
+        var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
-        var colCount = tr.cells.length || 1;
+        var colCount = tr.cells ? tr.cells.length : 1;
+        if (colCount < 1) colCount = 1;
         var newTr = document.createElement('tr');
         for (var c = 0; c < colCount; c++) {
-            var refCell = tr.cells[c] || cell;
+            var refCell = (tr.cells && tr.cells[c]) ? tr.cells[c] : cell;
             var td = document.createElement('td');
             td.style.border = this._getCellBorderStyle(refCell, table);
             td.style.padding = '8px';
@@ -300,7 +375,9 @@ _activeTableCell: null,
             newTr.appendChild(td);
         }
 
-        tr.parentNode.insertBefore(newTr, tr.nextSibling);
+        if (tr.parentNode) {
+            tr.parentNode.insertBefore(newTr, tr.nextSibling);
+        }
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Fila agregada ✓");
@@ -309,34 +386,43 @@ _activeTableCell: null,
     _tableDeleteRow: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var tr = cell.parentNode;
-        var table = tr ? tr.closest('table') : null;
+        var tr = this._closestByTag(cell, ['TR']);
+        var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
         var allRows = table.rows;
-        if (allRows.length <= 1) {
-            if (table.parentNode) table.parentNode.removeChild(table);
-            this._hideTableToolbar();
-            this.notify("Tabla eliminada ✓");
-        } else {
-            var nextRow = tr.nextElementSibling || tr.previousElementSibling;
+        if (!allRows || allRows.length <= 1) {
+            this._removeTableElement(table);
+            return;
+        }
+
+        var colIdx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
+        var nextRow = this._adjacentRow(tr, 1) || this._adjacentRow(tr, -1);
+        if (tr.parentNode) {
             tr.parentNode.removeChild(tr);
-            this._activeTableCell = (nextRow && nextRow.cells && nextRow.cells[0]) ? nextRow.cells[0] : null;
-            this.notify("Fila eliminada ✓");
+        }
+
+        if (nextRow && nextRow.cells && nextRow.cells.length > 0) {
+            var safeIdx = Math.max(0, Math.min(colIdx, nextRow.cells.length - 1));
+            this._activeTableCell = nextRow.cells[safeIdx] || nextRow.cells[0];
+        } else {
+            this._activeTableCell = null;
+            this._hideTableToolbar();
         }
 
         this.updateCounters();
         this.triggerAutoSave();
+        this.notify("Fila eliminada ✓");
     },
 
     _tableAddCol: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var tr = cell.parentNode;
-        var table = tr ? tr.closest('table') : null;
+        var tr = this._closestByTag(cell, ['TR']);
+        var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
-        var colIdx = cell.cellIndex;
+        var colIdx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
         var rows = table.rows;
         for (var r = 0; r < rows.length; r++) {
             var row = rows[r];
@@ -362,35 +448,40 @@ _activeTableCell: null,
     _tableDeleteCol: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var tr = cell.parentNode;
-        var table = tr ? tr.closest('table') : null;
+        var tr = this._closestByTag(cell, ['TR']);
+        var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
-        var colIdx = cell.cellIndex;
+        var colIdx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
         var rows = table.rows;
-        if (!rows[0] || rows[0].cells.length <= 1) {
-            if (table.parentNode) table.parentNode.removeChild(table);
-            this._hideTableToolbar();
-            this.notify("Tabla eliminada ✓");
-        } else {
-            for (var r = 0; r < rows.length; r++) {
-                if (rows[r].cells[colIdx]) {
-                    rows[r].deleteCell(colIdx);
-                }
+        if (!rows[0] || !rows[0].cells || rows[0].cells.length <= 1) {
+            this._removeTableElement(table);
+            return;
+        }
+
+        for (var r = 0; r < rows.length; r++) {
+            if (rows[r].cells && rows[r].cells[colIdx]) {
+                rows[r].deleteCell(colIdx);
             }
-            var fallbackCell = (tr.cells && tr.cells[Math.min(colIdx, tr.cells.length - 1)]) || null;
-            this._activeTableCell = fallbackCell;
-            this.notify("Columna eliminada ✓");
+        }
+
+        var fallbackCell = (tr.cells && tr.cells.length > 0)
+            ? (tr.cells[Math.max(0, Math.min(colIdx, tr.cells.length - 1))] || tr.cells[0])
+            : null;
+        this._activeTableCell = fallbackCell;
+        if (!fallbackCell) {
+            this._hideTableToolbar();
         }
 
         this.updateCounters();
         this.triggerAutoSave();
+        this.notify("Columna eliminada ✓");
     },
 
     _tableEditBorders: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var table = cell.closest ? cell.closest('table') : null;
+        var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
 
         var scope = prompt("Aplicar borde a: 1 = Solo esta celda, 2 = Toda la tabla", "1");
@@ -427,8 +518,8 @@ _activeTableCell: null,
     _tableManageCell: function() {
         var cell = this._activeTableCell;
         if (!cell) return;
-        var tr = cell.parentNode;
-        var table = tr ? tr.closest('table') : null;
+        var tr = this._closestByTag(cell, ['TR']);
+        var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
         var action = prompt("Celda activa: 1 = Vaciar contenido, 2 = Eliminar celda", "1");
@@ -438,13 +529,17 @@ _activeTableCell: null,
             cell.innerHTML = '&nbsp;';
             this.notify("Contenido de celda limpiado ✓");
         } else if (action.trim() === '2') {
-            if (tr.cells.length > 1) {
-                var idx = cell.cellIndex;
+            if (tr.cells && tr.cells.length > 1) {
+                var idx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
                 tr.deleteCell(idx);
-                this._activeTableCell = tr.cells[Math.min(idx, tr.cells.length - 1)] || null;
+                var safeIdx = Math.max(0, Math.min(idx, tr.cells.length - 1));
+                this._activeTableCell = tr.cells[safeIdx] || null;
                 this.notify("Celda eliminada ✓");
-            } else {
+            } else if (table.rows && table.rows.length > 1) {
                 this._tableDeleteRow();
+                return;
+            } else {
+                this._removeTableElement(table);
                 return;
             }
         }
@@ -452,7 +547,7 @@ _activeTableCell: null,
         this.updateCounters();
         this.triggerAutoSave();
     },
-    
+   
     insertAdvancedTable: function() {
         var editor = document.getElementById('editor-body');
         if (!editor) return;
