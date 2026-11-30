@@ -382,17 +382,13 @@ var RetoricaI18n = {
                 if (!hasRichBlocks) {
                     editor.innerText = translated;
                 } else if (typeof RetoricaUI !== 'undefined' && RetoricaUI.notify) {
-                    RetoricaUI.notify("Traducción lista en portapapeles/texto; selecciona un fragmento para conservar bloques.");
+                    RetoricaUI.notify("Traducción lista; selecciona un fragmento para conservar tablas o audios.");
                 }
                 if (typeof RetoricaUI !== 'undefined') RetoricaUI.updateCounters();
             });
         }
-```[cite: 13]
+    },
 
-#### C) En `translateSegment()` — Usar `indexOf` y respaldo con `XMLHttpRequest`
-Cambia `translateSegment` por:
-
-```javascript
     translateSegment: function(text, targetLang, callback) {
         var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=autodetect|" + targetLang;
 
@@ -430,24 +426,6 @@ Cambia `translateSegment` por:
                 console.warn("Traducción omitida:", xhrErr);
             }
         }
-    }
-    },
-
-    translateSegment: function(text, targetLang, callback) {
-        var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text) + "&langpair=autodetect|" + targetLang;
-
-        fetch(url)
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-            if (data && data.responseData && data.responseStatus === 200) {
-                var translatedText = data.responseData.translatedText;
-                if (translatedText && !translatedText.includes("INVALID SOURCE")) {
-                    callback(translatedText);
-                }
-            }
-        }).catch(function(err) {
-            console.warn("Traducción omitida:", err);
-        });
     }
 };
 
