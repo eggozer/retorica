@@ -66,7 +66,9 @@ var RetoricaAudio = {
                 this.state.recognition = new Speech();
                 this.state.recognition.continuous = false; // Más estable en WebView de Android
                 this.state.recognition.interimResults = false;
-                this.state.recognition.lang = (typeof RetoricaI18n !== 'undefined' && RetoricaI18n.currentLang) ? RetoricaI18n.currentLang : 'es-MX';
+                this.state.recognition.lang = (typeof RetoricaI18n !== 'undefined' && (RetoricaI18n.currentLang || RetoricaI18n.currentVoiceLang))
+                    ? (RetoricaI18n.currentLang || RetoricaI18n.currentVoiceLang)
+                    : 'es-MX';
 
                 this.state.recognition.onresult = function(event) {
                     var lastResult = event.results[event.results.length - 1];
@@ -228,7 +230,11 @@ var RetoricaAudio = {
             return; 
         }
 
-        window.speechSynthesis.cancel(); 
+        try {
+            window.speechSynthesis.cancel();
+        } catch (cancelErr) {
+            console.warn("Error al cancelar TTS previo:", cancelErr);
+        }
 
         var textToRead = "";
         var noticeMsg = "";
@@ -257,8 +263,12 @@ var RetoricaAudio = {
             noticeMsg = startIndex > 0 ? "Reanudando lectura desde el cursor..." : "Iniciando lectura...";
         }
 
+        var langCode = (typeof RetoricaI18n !== 'undefined' && (RetoricaI18n.currentVoiceLang || RetoricaI18n.currentLang))
+            ? (RetoricaI18n.currentVoiceLang || RetoricaI18n.currentLang)
+            : 'es-MX';
+
         var utterance = new SpeechSynthesisUtterance(textToRead);
-        utterance.lang = typeof RetoricaI18n !== 'undefined' ? RetoricaI18n.currentVoiceLang : 'es-MX';
+        utterance.lang = langCode;
         utterance.rate = this.state.speedRate;
 
         utterance.onstart = function() {
@@ -274,18 +284,32 @@ var RetoricaAudio = {
             if (playBtn) playBtn.classList.remove('reading-active');
         };
 
-        utterance.onerror = function() {
+        utterance.onerror = function(err) {
             var playBtn = document.getElementById('btn-play-main');
             if (playBtn) playBtn.classList.remove('reading-active');
+            var errCode = (err && err.error) ? err.error : 'no disponible';
+            if (typeof RetoricaUI !== 'undefined') {
+                RetoricaUI.notify("Error de lectura (" + errCode + "). Revisa la síntesis de voz del dispositivo.");
+            }
         };
 
-        window.speechSynthesis.speak(utterance);
+        setTimeout(function() {
+            try {
+                window.speechSynthesis.speak(utterance);
+            } catch (speakErr) {
+                if (typeof RetoricaUI !== 'undefined') {
+                    RetoricaUI.notify("No se pudo iniciar la lectura de voz.");
+                }
+            }
+        }, 60);
     },
 
     stop: function() {
         if (window.speechSynthesis) {
-            window.speechSynthesis.pause();
-            window.speechSynthesis.cancel();
+            try {
+                window.speechSynthesis.pause();
+                window.speechSynthesis.cancel();
+            } catch (e) {}
         }
         
         var playBtn = document.getElementById('btn-play-main');
@@ -439,9 +463,12 @@ var RetoricaAudio = {
                 if (Speech) {
                     try {
                         var rec = new Speech();
+                        var recBlocked = false;
                         rec.continuous = true;
                         rec.interimResults = false;
-                        rec.lang = (typeof RetoricaI18n !== 'undefined' && RetoricaI18n.currentLang) ? RetoricaI18n.currentLang : 'es-MX';
+                        rec.lang = (typeof RetoricaI18n !== 'undefined' && (RetoricaI18n.currentLang || RetoricaI18n.currentVoiceLang))
+                            ? (RetoricaI18n.currentLang || RetoricaI18n.currentVoiceLang)
+                            : 'es-MX';
 
                         rec.onresult = function(event) {
                             for (var i = event.resultIndex; i < event.results.length; i++) {
@@ -454,12 +481,20 @@ var RetoricaAudio = {
                         };
 
                         rec.onerror = function(err) {
+                            var code = (err && err.error) ? err.error : '';
+                            if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+                                recBlocked = true;
+                            }
                             console.warn("Transcripción paralela no disponible en este momento:", err);
                         };
 
                         rec.onend = function() {
-                            if (vState.isRecording) {
-                                try { rec.start(); } catch (e) {}
+                            if (vState.isRecording && !recBlocked && vState.recognition === rec) {
+                                setTimeout(function() {
+                                    if (vState.isRecording && !recBlocked && vState.recognition === rec) {
+                                        try { rec.start(); } catch (e) {}
+                                    }
+                                }, 150);
                             }
                         };
 
@@ -559,7 +594,9 @@ var RetoricaAudio = {
             return;
         }
 
-        var lang = (typeof RetoricaI18n !== 'undefined' && RetoricaI18n.currentVoiceLang) ? RetoricaI18n.currentVoiceLang : 'es-MX';
+        var lang = (typeof RetoricaI18n !== 'undefined' && (RetoricaI18n.currentVoiceLang || RetoricaI18n.currentLang))
+            ? (RetoricaI18n.currentVoiceLang || RetoricaI18n.currentLang)
+            : 'es-MX';
         var rate = this.state.speedRate || 1.0;
         var self = this;
 
@@ -571,7 +608,7 @@ var RetoricaAudio = {
         var wavBlob = this._buildPodcastCueWAV(body, rate);
         self.renderAudioControl(wavBlob, "Pista DAW / Texto a Voz (" + lang + ")", body);
 
-        // 2. Reproducir locución TTS (y capa de coro opcional si se confirma)
+        // 2. Reproducir locución TTS
         if ('speechSynthesis' in window) {
             try {
                 window.speechSynthesis.cancel();
@@ -586,7 +623,13 @@ var RetoricaAudio = {
                     }
                 };
 
-                window.speechSynthesis.speak(mainUtterance);
+                setTimeout(function() {
+                    try {
+                        window.speechSynthesis.speak(mainUtterance);
+                    } catch (innerErr) {
+                        console.warn("TTS en reproducción no disponible:", innerErr);
+                    }
+                }, 60);
             } catch (e) {
                 console.warn("TTS en reproducción no disponible:", e);
             }
@@ -712,7 +755,8 @@ var RetoricaAudio = {
         if (typeof RetoricaUI !== 'undefined') {
             RetoricaUI.updateCounters();
             RetoricaUI.triggerAutoSave();
-   }
+        }
+    }
 };
 
 // Listener global de respaldo de foco en inputs para evitar saltos indeseados
