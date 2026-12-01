@@ -370,7 +370,6 @@
         /* ESTANDARIZACIÓN DE SUBMENÚS FLOTANTES SUPERIORES */
         /* ========================================== */
         
-        /* 1. Menú de opciones de tarjeta (Editar, Copiar, Compartir, Borrar) */
         .card-template-actions { 
             display: none; 
             position: fixed !important;
@@ -424,19 +423,17 @@
             justify-content: center;
         }
 
-        /* Destello dorado con pulsos al presionar botones */
-.btn-round-3d:active,
-.card-menu-btn:active,
-.btn-action-tmpl:active {
-    border-color: #fbbf24 !important;
-}
+        .btn-round-3d:active,
+        .card-menu-btn:active,
+        .btn-action-tmpl:active {
+            border-color: #fbbf24 !important;
+        }
 
         .btn-action-tmpl:active { 
             transform: translateY(2px); 
             border-bottom-width: 1px !important; 
         }
 
-        /* Idioma Activo - Ráfaga cíclica en Azul Fuego */
         .accordion-body .btn-wrapper-3d.active-wrapper .btn-round-3d,
         .accordion-body .btn-round-3d.active {
             border-color: #00d2ff !important;
@@ -552,7 +549,6 @@
         .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
         .file-input-hidden { display: none; }
 
-        /* Ajustes Modo Horizontal */
         @media screen and (orientation: landscape) and (max-height: 500px) {
             body, html { overflow: auto !important; }
             .header-app { display: none !important; }
@@ -564,7 +560,6 @@
             text-align: start;
         }
 
-        /* 2. Banner flotante de deshacer borrado */
         .undo-toast-banner {
             position: fixed !important;
             top: 95px;
@@ -591,7 +586,6 @@
             user-select: none;
         }
 
-        /* Contenedor Wrapper 3D para cada Botón y su Leyenda */
         .undo-toast-banner .btn-wrapper-3d {
             width: 60px !important;
             display: inline-flex;
@@ -601,7 +595,6 @@
             position: relative;
         }
 
-        /* Indicador de uso en modo espera: pulso dorado suave */
         .undo-toast-banner .btn-round-3d.undo-standby {
             border-color: #fbbf24 !important;
             animation: undo-pulse-slow 1.8s infinite ease-in-out !important;
@@ -620,7 +613,6 @@
             }
         }
 
-        /* Leyenda exterior inferior con marquesina rápida y fluida */
         .undo-toast-banner .btn-label-3d {
             font-size: 0.58rem;
             font-weight: bold;
@@ -646,30 +638,24 @@
             75%, 100% { transform: translateX(-30%); }
         }
 
-        /* Ráfaga / pulso dorado ágil (0.85s) */
-@keyframes flash-yellow-burst {
-    0%, 100% {
-        box-shadow: none;
-        filter: brightness(1);
-        border-color: var(--border) !important;
-    }
-    12%, 44%, 76% {
-        box-shadow: 0 0 20px rgba(251, 191, 36, 0.98), inset 0 0 11px rgba(245, 158, 11, 0.85);
-        filter: brightness(1.42);
-        border-color: #fbbf24 !important;
-    }
-    28%, 60% {
-        box-shadow: 0 0 3px rgba(245, 158, 11, 0.15);
-        filter: brightness(0.94);
-        border-color: var(--border) !important;
-    }
-}
+        @keyframes flash-yellow-burst {
+            0%, 100% {
+                box-shadow: none;
+                filter: brightness(1);
+                border-color: var(--border) !important;
+            }
+            12%, 44%, 76% {
+                box-shadow: 0 0 20px rgba(251, 191, 36, 0.98), inset 0 0 11px rgba(245, 158, 11, 0.85);
+                filter: brightness(1.42);
+                border-color: #fbbf24 !important;
+            }
+            28%, 60% {
+                box-shadow: 0 0 3px rgba(245, 158, 11, 0.15);
+                filter: brightness(0.94);
+                border-color: var(--border) !important;
+            }
+        }
 
-        /* ========================================== */
-        /* ICONOS LAVA: RELLENO GUINDA Y CONTORNO NARANJA */
-        /* ========================================== */
-        
-        /* Clase universal inyectada por JS al presionar cualquier icono */
         .flash-blue-fire {
             animation: svg-lava-glow-flash 1.0s ease-in-out 1 !important;
         }
@@ -691,7 +677,6 @@
             }
         }
 
-        /* Dimensiones estandarizadas: Relleno interior guinda con contorno naranja lava */
         .svg-retorica-icon {
             width: 22px;
             height: 22px;
@@ -703,7 +688,10 @@
             vertical-align: middle;
             transition: all 0.2s ease;
         }
-        /* Barra flotante de edición de tablas (Android 5+ compatible) */
+
+        /* ========================================== */
+        /* PUNTO 1, 2, 3 Y 4: BARRA TABLA, MARCA Y PANELES UI */
+        /* ========================================== */
         .retorica-table-toolbar {
             display: none;
             position: fixed;
@@ -722,19 +710,59 @@
             overflow-y: hidden;
             white-space: nowrap;
             -webkit-overflow-scrolling: touch;
+            user-select: none;
         }
 
         .retorica-table-toolbar.is-visible {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* Asa de arrastre integrada en el menú flotante */
+        .retorica-drag-grip {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            min-width: 26px;
+            height: 54px;
+            margin-right: 4px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            cursor: grab;
+            touch-action: none;
+            flex-shrink: 0;
+        }
+
+        .retorica-drag-grip:active {
+            cursor: grabbing;
+            border-color: #fbbf24;
+            color: #fbbf24;
+        }
+
+        .retorica-drag-grip span {
             display: block;
+            width: 12px;
+            height: 2px;
+            border-radius: 2px;
+            background: currentColor;
+            margin: 2px 0;
         }
 
         .retorica-table-toolbar .btn-wrapper-3d {
-            display: inline-block;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
             vertical-align: top;
             width: 58px;
-            margin-right: 10px;
+            margin-right: 6px;
             text-align: center;
             overflow: visible;
+            flex-shrink: 0;
         }
 
         .retorica-table-toolbar .btn-wrapper-3d:last-child {
@@ -766,6 +794,147 @@
             display: inline-block;
             white-space: nowrap;
             animation: marquee-side 4s ease-in-out infinite alternate;
+        }
+
+        /* Marca o cursor indicador de submenú sobre la tabla/celda activa */
+        #retorica-table-cursor-badge {
+            display: none;
+            position: fixed;
+            z-index: 2550;
+            background: var(--bg-sidebar);
+            color: var(--text-main);
+            border: 1px solid #ff6600;
+            border-bottom: 2px solid #d50000;
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 0.62rem;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+            cursor: pointer;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        #retorica-table-cursor-badge.is-visible {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Paneles propios de Retórica (reemplazan cuadros nativos en tablas y colores) */
+        .retorica-ui-modal {
+            display: none;
+            position: fixed;
+            z-index: 3200;
+            left: 50%;
+            bottom: 118px;
+            transform: translateX(-50%);
+            width: 92vw;
+            max-width: 390px;
+            background: var(--bg-sidebar);
+            border: 1px solid var(--border);
+            border-bottom: 4px solid var(--btn-shadow);
+            border-radius: 16px;
+            padding: 12px 14px;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.85);
+            color: var(--text-main);
+        }
+
+        .retorica-ui-modal.is-visible {
+            display: block;
+        }
+
+        .retorica-ui-modal-title {
+            font-size: 0.75rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .retorica-ui-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .retorica-ui-chip {
+            flex: 1 1 auto;
+            min-width: 72px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-bottom: 2px solid var(--btn-shadow);
+            color: var(--text-main);
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .retorica-ui-chip.is-selected {
+            border-color: #ff6600;
+            box-shadow: 0 0 10px rgba(255, 102, 0, 0.55);
+        }
+
+        .retorica-stepper {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 4px 8px;
+        }
+
+        .retorica-stepper button {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--btn-3d-bg);
+            color: var(--text-main);
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .retorica-stepper span {
+            min-width: 28px;
+            text-align: center;
+            font-size: 0.82rem;
+            font-weight: 800;
+        }
+
+        .retorica-swatch-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .retorica-swatch-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            padding: 0;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .retorica-swatch-btn.is-active-color {
+            border-color: #fbbf24;
+            transform: scale(1.12);
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
         }
     </style>
 </head>
@@ -912,7 +1081,7 @@
                 <div class="btn-label-3d" id="lbl-tool-doc">Documento</div>
             </div>
 
-            <!-- 11. PDF (Letras limpias, separadas y con F correcta) -->
+            <!-- 11. PDF -->
             <div class="btn-wrapper-3d">
                 <button type="button" class="btn-round-3d" onclick="RetoricaUI.expPDF()" title="Exportar PDF" aria-label="Exportar PDF">
                     <svg class="svg-retorica-icon" viewBox="0 0 24 24" style="overflow: visible;">
@@ -1092,7 +1261,10 @@
         </div>
     </main>
 
-    <footer style="background:var(--bg-sidebar); padding:8px 15px; font-size:0.65rem; display:flex; gap:15px; border-top:1px solid var(--border); color:var(--text-muted); font-weight:bold; z-index:900;">
+    <!-- Marca / cursor indicador de submenú sobre tabla/celda activa -->
+    <div id="retorica-table-cursor-badge" title="Abrir submenú de tabla" aria-label="Abrir submenú de tabla">▾ TABLA</div>
+
+    <footer id="retorica-main-footer" style="background:var(--bg-sidebar); padding:8px 15px; font-size:0.65rem; display:flex; gap:15px; border-top:1px solid var(--border); color:var(--text-muted); font-weight:bold; z-index:900;">
         <span id="count-chars">CHARS: 0</span><span id="count-words">WORDS: 0</span><span id="count-lines">LINES: 1</span>
         <span style="margin-left:auto; color:var(--text-muted);">V.2026.GOD_MODE</span>
     </footer>
@@ -1154,71 +1326,114 @@
 
         function applySavedPosition(elem) {
             if (!elem) return;
-            var savedX = localStorage.getItem('retorica_menu_pos_x');
-            var savedY = localStorage.getItem('retorica_menu_pos_y');
+            var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
+            var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
+            var savedX = localStorage.getItem(storageKeyX);
+            var savedY = localStorage.getItem(storageKeyY);
             if (savedX !== null && savedY !== null) {
                 var x = parseFloat(savedX);
                 var y = parseFloat(savedY);
                 if (!isNaN(x) && !isNaN(y)) {
-                    x = Math.max(10, Math.min(window.innerWidth - (elem.offsetWidth || 120) - 10, x));
-                    y = Math.max(10, Math.min(window.innerHeight - (elem.offsetHeight || 60) - 10, y));
+                    var maxX = Math.max(8, window.innerWidth - (elem.offsetWidth || 120) - 8);
+                    var maxY = Math.max(8, window.innerHeight - (elem.offsetHeight || 60) - 8);
+                    x = Math.max(8, Math.min(maxX, x));
+                    y = Math.max(8, Math.min(maxY, y));
                     elem.style.setProperty('left', x + 'px', 'important');
                     elem.style.setProperty('top', y + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
                     elem.style.setProperty('transform', 'none', 'important');
                 }
             }
         }
 
         window.RetoricaDragManager = {
-            initElement: function(elem) {
+            applySaved: applySavedPosition,
+            initElement: function(elem, handleSelector) {
                 if (!elem) return;
                 applySavedPosition(elem);
 
-                elem.addEventListener('pointerdown', function(e) {
-                    if (e.target && e.target.closest && e.target.closest('button')) return;
+                if (elem.getAttribute('data-drag-bound') === '1') return;
+                elem.setAttribute('data-drag-bound', '1');
+
+                var onStart = function(clientX, clientY, target, e) {
+                    if (handleSelector) {
+                        var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
+                        if (!hasHandle) return;
+                    } else if (target && target.closest && target.closest('button')) {
+                        return;
+                    }
 
                     activeDragElement = elem;
                     var rect = elem.getBoundingClientRect();
+                    elem.style.setProperty('left', rect.left + 'px', 'important');
+                    elem.style.setProperty('top', rect.top + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
 
-                    if (!elem.style.left || (elem.style.transform && elem.style.transform.indexOf('translateX') !== -1)) {
-                        elem.style.setProperty('left', rect.left + 'px', 'important');
-                        elem.style.setProperty('top', rect.top + 'px', 'important');
-                        elem.style.setProperty('transform', 'none', 'important');
-                    }
+                    startX = clientX;
+                    startY = clientY;
+                    initialLeft = rect.left;
+                    initialTop = rect.top;
 
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    initialLeft = elem.offsetLeft;
-                    initialTop = elem.offsetTop;
+                    if (e && e.preventDefault) e.preventDefault();
+                };
 
-                    try { elem.setPointerCapture(e.pointerId); } catch (err) {}
-                    e.preventDefault();
-                });
-
-                elem.addEventListener('pointermove', function(e) {
+                var onMove = function(clientX, clientY, e) {
                     if (!activeDragElement || activeDragElement !== elem) return;
-                    var dx = e.clientX - startX;
-                    var dy = e.clientY - startY;
+                    var dx = clientX - startX;
+                    var dy = clientY - startY;
 
-                    var newLeft = initialLeft + dx;
-                    var newTop = initialTop + dy;
-
-                    newLeft = Math.max(10, Math.min(window.innerWidth - elem.offsetWidth - 10, newLeft));
-                    newTop = Math.max(10, Math.min(window.innerHeight - elem.offsetHeight - 10, newTop));
+                    var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
+                    var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
+                    var newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
+                    var newTop = Math.max(8, Math.min(maxY, initialTop + dy));
 
                     elem.style.setProperty('left', newLeft + 'px', 'important');
                     elem.style.setProperty('top', newTop + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
                     elem.style.setProperty('transform', 'none', 'important');
 
-                    localStorage.setItem('retorica_menu_pos_x', newLeft);
-                    localStorage.setItem('retorica_menu_pos_y', newTop);
-                });
+                    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
+                    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
+                    try {
+                        localStorage.setItem(storageKeyX, String(newLeft));
+                        localStorage.setItem(storageKeyY, String(newTop));
+                    } catch (err) {}
 
-                elem.addEventListener('pointerup', function(e) {
+                    if (e && e.preventDefault) e.preventDefault();
+                };
+
+                var onEnd = function() {
                     if (activeDragElement === elem) {
                         activeDragElement = null;
-                        try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
                     }
+                };
+
+                elem.addEventListener('pointerdown', function(e) {
+                    onStart(e.clientX, e.clientY, e.target, e);
+                    try { elem.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+                elem.addEventListener('pointermove', function(e) {
+                    onMove(e.clientX, e.clientY, e);
+                });
+                elem.addEventListener('pointerup', function(e) {
+                    onEnd();
+                    try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
+                });
+
+                // Respaldo táctil directo para Android 5+
+                elem.addEventListener('touchstart', function(e) {
+                    if (e.touches && e.touches[0]) {
+                        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, e);
+                    }
+                }, { passive: false });
+                elem.addEventListener('touchmove', function(e) {
+                    if (e.touches && e.touches[0]) {
+                        onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+                    }
+                }, { passive: false });
+                elem.addEventListener('touchend', function() {
+                    onEnd();
                 });
             }
         };
