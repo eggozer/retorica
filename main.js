@@ -28,6 +28,7 @@ var RetoricaUI = {
             editor.oninput = function() {
                 RetoricaUI.updateCounters();
                 RetoricaUI.triggerAutoSave();
+                RetoricaUI._updateTableCursorBadgePos();
             };
 
             editor.addEventListener('paste', function(e) {
@@ -108,7 +109,9 @@ var RetoricaUI = {
                 }
             };
         }
-        
+
+        this._loadLastUsedColor();
+        this.initTableEditor();
         this.initTouchGestures();
         this.initViewportFix();
         this.updateCounters();
@@ -119,22 +122,43 @@ var RetoricaUI = {
     },
 
     // ==========================================
-    // SECCIÓN 2: FORMATO, COLOR Y TABLAS AVANZADAS
+    // SECCIÓN 2: FORMATO, COLOR (PALETA + ÚLTIMO COLOR) Y TABLAS
     // ==========================================
+    _lastUsedColor: '#ff6600',
+    _colorPalette: [
+        '#ff6600', '#d50000', '#fbbf24', '#22c55e',
+        '#00d2ff', '#3b82f6', '#a855f7', '#ec4899',
+        '#f3f4f6', '#a0aec0', '#2d3748', '#1a202c'
+    ],
+    _colorPanelEl: null,
+    _colorTargetContext: 'text', // 'text' | 'table-border'
+    _savedColorRange: null,
+
+    _loadLastUsedColor: function() {
+        try {
+            var saved = localStorage.getItem('retorica_last_color');
+            if (saved) this._lastUsedColor = saved;
+        } catch (err) {}
+    },
+
+    _saveLastUsedColor: function(hexColor) {
+        this._lastUsedColor = hexColor;
+        try {
+            localStorage.setItem('retorica_last_color', hexColor);
+        } catch (err) {}
+    },
+
     setFontSize: function(size) {
         var editor = document.getElementById('editor-body');
         document.execCommand('fontSize', false, size);
         if (editor) editor.focus();
     },
 
-    _savedColorRange: null,
-
-    triggerColorPicker: function() {
+    _captureEditorSelectionRange: function() {
         var editor = document.getElementById('editor-body');
-        var picker = document.getElementById('font-color-picker');
         this._savedColorRange = null;
-
-        if (editor && window.getSelection) {
+        if (!editor || !window.getSelection) return;
+        try {
             var sel = window.getSelection();
             if (sel && sel.rangeCount > 0) {
                 var range = sel.getRangeAt(0);
@@ -142,43 +166,188 @@ var RetoricaUI = {
                     this._savedColorRange = range.cloneRange();
                 }
             }
+        } catch (err) {}
+    },
+
+    _restoreEditorSelectionRange: function() {
+        if (!this._savedColorRange || !window.getSelection) return;
+        try {
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(this._savedColorRange);
+        } catch (err) {}
+    },
+
+    _ensureColorPalettePanel: function() {
+        if (this._colorPanelEl) return this._colorPanelEl;
+        var self = this;
+
+        var panel = document.createElement('div');
+        panel.id = 'retorica-color-palette-panel';
+        panel.className = 'retorica-ui-modal';
+        panel.setAttribute('contenteditable', 'false');
+
+        var header = document.createElement('div');
+        header.className = 'retorica-ui-modal-title';
+        header.innerHTML = '<span>PALETA DE COLORES</span>';
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'retorica-ui-chip';
+        closeBtn.style.cssText = 'flex:0 0 auto;min-width:auto;padding:3px 9px;';
+        closeBtn.innerText = '✕';
+        closeBtn.onclick = function() { self._hideColorPalettePanel(); };
+        header.appendChild(closeBtn);
+
+        var swatchGrid = document.createElement('div');
+        swatchGrid.className = 'retorica-swatch-grid';
+        swatchGrid.id = 'retorica-swatch-grid';
+
+        for (var i = 0; i < this._colorPalette.length; i++) {
+            (function(hex) {
+                var sw = document.createElement('button');
+                sw.type = 'button';
+                sw.className = 'retorica-swatch-btn';
+                sw.setAttribute('data-hex', hex);
+                sw.style.backgroundColor = hex;
+                sw.title = hex;
+                sw.onclick = function() {
+                    self._applyColorFromPalette(hex);
+                };
+                swatchGrid.appendChild(sw);
+            })(this._colorPalette[i]);
         }
 
-        if (picker) {
-            picker.click();
+        var actionsRow = document.createElement('div');
+        actionsRow.className = 'retorica-ui-row';
+        actionsRow.style.marginBottom = '0';
+
+        var reapplyBtn = document.createElement('button');
+        reapplyBtn.type = 'button';
+        reapplyBtn.id = 'retorica-reapply-color-btn';
+        reapplyBtn.className = 'retorica-ui-chip is-selected';
+        reapplyBtn.innerText = 'USAR ÚLTIMO COLOR';
+        reapplyBtn.onclick = function() {
+            self._applyColorFromPalette(self._lastUsedColor || '#ff6600');
+        };
+
+        var customBtn = document.createElement('button');
+        customBtn.type = 'button';
+        customBtn.className = 'retorica-ui-chip';
+        customBtn.innerText = 'MÁS COLORES';
+        customBtn.onclick = function() {
+            var nativePicker = document.getElementById('font-color-picker');
+            if (nativePicker) {
+                nativePicker.value = self._lastUsedColor || '#ff6600';
+                nativePicker.click();
+            }
+        };
+
+        actionsRow.appendChild(reapplyBtn);
+        actionsRow.appendChild(customBtn);
+
+        panel.appendChild(header);
+        panel.appendChild(swatchGrid);
+        panel.appendChild(actionsRow);
+
+        document.body.appendChild(panel);
+        this._colorPanelEl = panel;
+        return panel;
+    },
+
+    _refreshColorSwatchesUI: function() {
+        var grid = document.getElementById('retorica-swatch-grid');
+        if (!grid) return;
+        var btns = grid.getElementsByTagName('button');
+        for (var i = 0; i < btns.length; i++) {
+            var h = btns[i].getAttribute('data-hex');
+            if (h && h.toLowerCase() === String(this._lastUsedColor || '').toLowerCase()) {
+                if (btns[i].className.indexOf('is-active-color') === -1) {
+                    btns[i].className += ' is-active-color';
+                }
+            } else {
+                btns[i].className = btns[i].className.replace(/\s*is-active-color\b/g, '');
+            }
+        }
+        var reapplyBtn = document.getElementById('retorica-reapply-color-btn');
+        if (reapplyBtn) {
+            reapplyBtn.style.borderColor = this._lastUsedColor || '#ff6600';
         }
     },
 
-    setFontColor: function(color) {
+    _openColorPalette: function(contextMode, onColorChosen) {
+        this._colorTargetContext = contextMode || 'text';
+        this._onColorSelectedCallback = onColorChosen || null;
+        this._captureEditorSelectionRange();
+        var panel = this._ensureColorPalettePanel();
+        this._refreshColorSwatchesUI();
+        panel.className = 'retorica-ui-modal is-visible';
+        this._positionFloatingElementAboveKeyboard(panel, 118);
+    },
+
+    _hideColorPalettePanel: function() {
+        if (this._colorPanelEl) {
+            this._colorPanelEl.className = 'retorica-ui-modal';
+        }
+        this._onColorSelectedCallback = null;
+    },
+
+    _applyColorFromPalette: function(color) {
+        if (!color) return;
+        this._saveLastUsedColor(color);
+        this._refreshColorSwatchesUI();
+
+        if (typeof this._onColorSelectedCallback === 'function') {
+            this._onColorSelectedCallback(color);
+            return;
+        }
+
+        this.setFontColor(color, true);
+    },
+
+    triggerColorPicker: function() {
+        var panel = this._ensureColorPalettePanel();
+        var isOpen = panel.className.indexOf('is-visible') !== -1;
+        if (isOpen && this._colorTargetContext === 'text') {
+            this._hideColorPalettePanel();
+            return;
+        }
+        this._openColorPalette('text', null);
+    },
+
+    setFontColor: function(color, keepPaletteOpen) {
         var editor = document.getElementById('editor-body');
         if (!editor) return;
 
+        this._saveLastUsedColor(color);
         editor.focus();
 
-        if (this._savedColorRange && window.getSelection) {
-            try {
-                var sel = window.getSelection();
-                sel.removeAllRanges();
-                sel.addRange(this._savedColorRange);
-            } catch (err) {}
-        }
+        this._restoreEditorSelectionRange();
 
         if (typeof document.execCommand === 'function') {
             try {
-                // Evita que repetir el mismo color quede ignorado por el estado previo del comando
+                // Permite reaplicar siempre el último color sin importar el estado previo
                 document.execCommand('foreColor', false, color === '#ff0000' ? '#fe0000' : '#000000');
                 document.execCommand('foreColor', false, color);
             } catch (err) {}
         }
 
-        this._savedColorRange = null;
-        editor.focus();
+        this._refreshColorSwatchesUI();
         this.updateCounters();
         this.triggerAutoSave();
+        if (!keepPaletteOpen) {
+            this._hideColorPalettePanel();
+        }
     },
 
-_activeTableCell: null,
+    // ==========================================
+    // TABLAS: MARCA INDICADORA, BARRA FLOTANTE Y CONTROLES UI
+    // ==========================================
+    _activeTableCell: null,
     _tableToolbarEl: null,
+    _tableCursorBadgeEl: null,
+    _tableOptionsModalEl: null,
+    _onColorSelectedCallback: null,
 
     _closestByTag: function(node, tagList) {
         var curr = node;
@@ -204,16 +373,164 @@ _activeTableCell: null,
         return null;
     },
 
+    _getKeyboardInsetPx: function() {
+        var inset = 0;
+        if (window.visualViewport) {
+            var vv = window.visualViewport;
+            var diff = window.innerHeight - (vv.height + (vv.offsetTop || 0));
+            if (diff > 60) {
+                inset = Math.round(diff);
+            }
+        }
+        return inset;
+    },
+
+    _positionFloatingElementAboveKeyboard: function(elem, baseBottomPx) {
+        if (!elem) return;
+        var hasCustomPosX = false;
+        var hasCustomPosY = false;
+        try {
+            hasCustomPosX = localStorage.getItem('retorica_table_bar_x') !== null;
+            hasCustomPosY = localStorage.getItem('retorica_table_bar_y') !== null;
+        } catch (err) {}
+
+        var kbInset = this._getKeyboardInsetPx();
+        var targetBottom = (baseBottomPx || 52) + kbInset;
+        var maxBottom = Math.max(12, window.innerHeight - (elem.offsetHeight || 70) - 10);
+        if (targetBottom > maxBottom) targetBottom = maxBottom;
+
+        if (elem.id === 'retorica-table-toolbar' && hasCustomPosX && hasCustomPosY) {
+            if (typeof window.RetoricaDragManager !== 'undefined' && window.RetoricaDragManager.applySaved) {
+                window.RetoricaDragManager.applySaved(elem);
+            }
+            return;
+        }
+
+        elem.style.setProperty('left', '50%', 'important');
+        elem.style.setProperty('top', 'auto', 'important');
+        elem.style.setProperty('bottom', targetBottom + 'px', 'important');
+        elem.style.setProperty('transform', 'translateX(-50%)', 'important');
+    },
+
+    _ensureTableCursorBadge: function() {
+        var badge = document.getElementById('retorica-table-cursor-badge');
+        var self = this;
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.id = 'retorica-table-cursor-badge';
+            badge.setAttribute('contenteditable', 'false');
+            badge.innerHTML = '▾ TABLA';
+            document.body.appendChild(badge);
+        }
+        if (!badge.getAttribute('data-bound')) {
+            badge.setAttribute('data-bound', '1');
+            badge.addEventListener('click', function(e) {
+                if (e) {
+                    if (e.preventDefault) e.preventDefault();
+                    if (e.stopPropagation) e.stopPropagation();
+                }
+                if (self._activeTableCell) {
+                    self._showTableToolbar();
+                }
+            }, false);
+        }
+        this._tableCursorBadgeEl = badge;
+        return badge;
+    },
+
+    _updateTableCursorBadgePos: function() {
+        var badge = this._ensureTableCursorBadge();
+        var cell = this._activeTableCell;
+        var editor = document.getElementById('editor-body');
+        if (!cell || !editor || !editor.contains(cell)) {
+            badge.className = '';
+            badge.style.display = 'none';
+            return;
+        }
+
+        var rect = cell.getBoundingClientRect();
+        if (rect.width <= 0 && rect.height <= 0) {
+            badge.className = '';
+            badge.style.display = 'none';
+            return;
+        }
+
+        var topPx = Math.max(66, rect.top - 22);
+        var maxTop = window.innerHeight - 36;
+        if (topPx > maxTop) topPx = Math.max(66, rect.bottom + 4);
+
+        var leftPx = Math.max(10, Math.min(window.innerWidth - 82, rect.left));
+        badge.style.top = topPx + 'px';
+        badge.style.left = leftPx + 'px';
+        badge.style.display = 'inline-flex';
+        if (badge.className.indexOf('is-visible') === -1) {
+            badge.className += ' is-visible';
+        }
+    },
+
+    _ensureTableOptionsModal: function() {
+        if (this._tableOptionsModalEl) return this._tableOptionsModalEl;
+        var modal = document.createElement('div');
+        modal.id = 'retorica-table-options-modal';
+        modal.className = 'retorica-ui-modal';
+        modal.setAttribute('contenteditable', 'false');
+        document.body.appendChild(modal);
+        this._tableOptionsModalEl = modal;
+        return modal;
+    },
+
+    _hideTableOptionsModal: function() {
+        if (this._tableOptionsModalEl) {
+            this._tableOptionsModalEl.className = 'retorica-ui-modal';
+            this._tableOptionsModalEl.innerHTML = '';
+        }
+    },
+
+    _openTableOptionsModal: function(titleText, contentBuilderFn) {
+        var self = this;
+        var modal = this._ensureTableOptionsModal();
+        modal.innerHTML = '';
+
+        var head = document.createElement('div');
+        head.className = 'retorica-ui-modal-title';
+        head.innerHTML = '<span>' + titleText + '</span>';
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'retorica-ui-chip';
+        closeBtn.style.cssText = 'flex:0 0 auto;min-width:auto;padding:3px 9px;';
+        closeBtn.innerText = '✕';
+        closeBtn.onclick = function() { self._hideTableOptionsModal(); };
+        head.appendChild(closeBtn);
+
+        modal.appendChild(head);
+        contentBuilderFn(modal);
+
+        modal.className = 'retorica-ui-modal is-visible';
+        this._positionFloatingElementAboveKeyboard(modal, 122);
+    },
+
     initTableEditor: function() {
         var editor = document.getElementById('editor-body');
         var self = this;
         if (!editor) return;
+
+        this._ensureTableCursorBadge();
 
         if (!this._tableToolbarEl) {
             var bar = document.createElement('div');
             bar.id = 'retorica-table-toolbar';
             bar.className = 'retorica-table-toolbar';
             bar.setAttribute('contenteditable', 'false');
+            bar.setAttribute('data-pos-key-x', 'retorica_table_bar_x');
+            bar.setAttribute('data-pos-key-y', 'retorica_table_bar_y');
+
+            var grip = document.createElement('div');
+            grip.className = 'retorica-drag-grip';
+            grip.title = 'Arrastrar barra de tabla';
+            grip.setAttribute('aria-label', 'Arrastrar barra de tabla');
+            grip.innerHTML = '<span></span><span></span><span></span>';
+            bar.appendChild(grip);
 
             var makeRoundTableBtn = function(labelText, useMarquee, title, svgPath, fn) {
                 var wrap = document.createElement('div');
@@ -265,30 +582,58 @@ _activeTableCell: null,
 
             document.body.appendChild(bar);
             this._tableToolbarEl = bar;
+
+            if (typeof window.RetoricaDragManager !== 'undefined') {
+                window.RetoricaDragManager.initElement(bar, '.retorica-drag-grip');
+            }
         }
 
         if (!this._tableClickBound) {
             this._tableClickBound = true;
-            editor.addEventListener('click', function(e) {
+            var onCellSelect = function(e) {
                 var target = e && e.target ? e.target : null;
                 var cell = self._closestByTag(target, ['TD', 'TH']);
                 var inToolbar = false;
-                if (self._tableToolbarEl && target) {
-                    var p = target;
-                    while (p) {
-                        if (p === self._tableToolbarEl) {
-                            inToolbar = true;
-                            break;
-                        }
-                        p = p.parentNode;
-                    }
+                var inModal = false;
+                var inColorPanel = false;
+                var inBadge = false;
+
+                if (target) {
+                    if (self._tableToolbarEl && self._tableToolbarEl.contains(target)) inToolbar = true;
+                    if (self._tableOptionsModalEl && self._tableOptionsModalEl.contains(target)) inModal = true;
+                    if (self._colorPanelEl && self._colorPanelEl.contains(target)) inColorPanel = true;
+                    if (self._tableCursorBadgeEl && self._tableCursorBadgeEl.contains(target)) inBadge = true;
                 }
 
                 if (cell && editor.contains(cell)) {
                     self._activeTableCell = cell;
+                    self._updateTableCursorBadgePos();
                     self._showTableToolbar();
-                } else if (!inToolbar) {
+                } else if (!inToolbar && !inModal && !inColorPanel && !inBadge) {
                     self._hideTableToolbar();
+                    self._hideTableOptionsModal();
+                    self._updateTableCursorBadgePos();
+                }
+            };
+
+            editor.addEventListener('click', onCellSelect, false);
+
+            var scrollCont = document.getElementById('viewport-ctx');
+            if (scrollCont) {
+                scrollCont.addEventListener('scroll', function() {
+                    self._updateTableCursorBadgePos();
+                }, false);
+            }
+            window.addEventListener('resize', function() {
+                self._updateTableCursorBadgePos();
+                if (self._tableToolbarEl && self._tableToolbarEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 52);
+                }
+                if (self._tableOptionsModalEl && self._tableOptionsModalEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._tableOptionsModalEl, 122);
+                }
+                if (self._colorPanelEl && self._colorPanelEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._colorPanelEl, 118);
                 }
             }, false);
         }
@@ -299,8 +644,9 @@ _activeTableCell: null,
             if (this._tableToolbarEl.className.indexOf('is-visible') === -1) {
                 this._tableToolbarEl.className += ' is-visible';
             }
-            this._tableToolbarEl.style.display = 'block';
+            this._positionFloatingElementAboveKeyboard(this._tableToolbarEl, 52);
         }
+        this._updateTableCursorBadgePos();
     },
 
     _hideTableToolbar: function() {
@@ -309,6 +655,7 @@ _activeTableCell: null,
             this._tableToolbarEl.style.display = 'none';
         }
         this._activeTableCell = null;
+        this._updateTableCursorBadgePos();
     },
 
     _removeTableElement: function(table) {
@@ -318,6 +665,7 @@ _activeTableCell: null,
             table.parentNode.removeChild(table);
         }
         this._hideTableToolbar();
+        this._hideTableOptionsModal();
         var editor = document.getElementById('editor-body');
         if (editor) {
             if (!nextSibling && editor.childNodes.length === 0) {
@@ -348,7 +696,7 @@ _activeTableCell: null,
             return cell.style.border;
         }
         var bw = (fallbackTable && fallbackTable.getAttribute('data-border-w')) || '1';
-        var bc = (fallbackTable && fallbackTable.getAttribute('data-border-c')) || '#2d3748';
+        var bc = (fallbackTable && fallbackTable.getAttribute('data-border-c')) || this._lastUsedColor || '#2d3748';
         return bw + 'px solid ' + bc;
     },
 
@@ -375,6 +723,7 @@ _activeTableCell: null,
         if (tr.parentNode) {
             tr.parentNode.insertBefore(newTr, tr.nextSibling);
         }
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Fila agregada ✓");
@@ -407,6 +756,7 @@ _activeTableCell: null,
             this._hideTableToolbar();
         }
 
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Fila eliminada ✓");
@@ -437,6 +787,7 @@ _activeTableCell: null,
             }
         }
 
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Columna agregada ✓");
@@ -470,151 +821,263 @@ _activeTableCell: null,
             this._hideTableToolbar();
         }
 
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Columna eliminada ✓");
     },
 
     _tableEditBorders: function() {
+        var self = this;
         var cell = this._activeTableCell;
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
 
-        var scope = prompt("Aplicar borde a: 1 = Solo esta celda, 2 = Toda la tabla", "1");
-        if (!scope) return;
+        var scopeMode = 'cell'; // 'cell' | 'table'
+        var bwVal = parseInt(table.getAttribute('data-border-w') || '1', 10);
+        if (isNaN(bwVal) || bwVal < 0) bwVal = 1;
+        var bcVal = this._lastUsedColor || table.getAttribute('data-border-c') || '#2d3748';
 
-        var currentW = table.getAttribute('data-border-w') || '1';
-        var currentC = table.getAttribute('data-border-c') || '#2d3748';
+        this._openTableOptionsModal('BORDE DE TABLA / CELDA', function(modal) {
+            var rowScope = document.createElement('div');
+            rowScope.className = 'retorica-ui-row';
 
-        var bw = prompt("Grosor del borde en px:", currentW);
-        if (bw === null || isNaN(parseInt(bw, 10)) || parseInt(bw, 10) < 0) return;
+            var bCell = document.createElement('button');
+            bCell.type = 'button';
+            bCell.className = 'retorica-ui-chip is-selected';
+            bCell.innerText = 'ESTA CELDA';
 
-        var bc = prompt("Color del borde (HEX o nombre, ej. #fbbf24 o #2d3748):", currentC);
-        if (!bc) return;
+            var bTable = document.createElement('button');
+            bTable.type = 'button';
+            bTable.className = 'retorica-ui-chip';
+            bTable.innerText = 'TODA LA TABLA';
 
-        var borderCss = parseInt(bw, 10) + 'px solid ' + bc;
+            bCell.onclick = function() {
+                scopeMode = 'cell';
+                bCell.className = 'retorica-ui-chip is-selected';
+                bTable.className = 'retorica-ui-chip';
+            };
+            bTable.onclick = function() {
+                scopeMode = 'table';
+                bTable.className = 'retorica-ui-chip is-selected';
+                bCell.className = 'retorica-ui-chip';
+            };
 
-        if (scope.trim() === '1') {
-            cell.style.border = borderCss;
-            this.notify("Borde de celda actualizado ✓");
-        } else {
-            table.setAttribute('data-border-w', String(parseInt(bw, 10)));
-            table.setAttribute('data-border-c', bc);
-            var allCells = table.querySelectorAll('td, th');
-            for (var i = 0; i < allCells.length; i++) {
-                allCells[i].style.border = borderCss;
-            }
-            this.notify("Borde de tabla actualizado ✓");
-        }
+            rowScope.appendChild(bCell);
+            rowScope.appendChild(bTable);
+            modal.appendChild(rowScope);
 
-        this.updateCounters();
-        this.triggerAutoSave();
+            var rowWidth = document.createElement('div');
+            rowWidth.className = 'retorica-ui-row';
+
+            var lblW = document.createElement('span');
+            lblW.style.cssText = 'font-size:0.72rem;font-weight:800;';
+            lblW.innerText = 'GROSOR (PX):';
+
+            var stepper = document.createElement('div');
+            stepper.className = 'retorica-stepper';
+            var minusBtn = document.createElement('button');
+            minusBtn.type = 'button';
+            minusBtn.innerText = '-';
+            var valSpan = document.createElement('span');
+            valSpan.innerText = String(bwVal);
+            var plusBtn = document.createElement('button');
+            plusBtn.type = 'button';
+            plusBtn.innerText = '+';
+
+            minusBtn.onclick = function() {
+                if (bwVal > 0) { bwVal--; valSpan.innerText = String(bwVal); }
+            };
+            plusBtn.onclick = function() {
+                if (bwVal < 12) { bwVal++; valSpan.innerText = String(bwVal); }
+            };
+
+            stepper.appendChild(minusBtn);
+            stepper.appendChild(valSpan);
+            stepper.appendChild(plusBtn);
+
+            var colorPickBtn = document.createElement('button');
+            colorPickBtn.type = 'button';
+            colorPickBtn.className = 'retorica-ui-chip';
+            colorPickBtn.style.borderColor = bcVal;
+            colorPickBtn.innerText = 'COLOR (' + bcVal + ')';
+            colorPickBtn.onclick = function() {
+                self._openColorPalette('table-border', function(chosenHex) {
+                    bcVal = chosenHex;
+                    colorPickBtn.style.borderColor = bcVal;
+                    colorPickBtn.innerText = 'COLOR (' + bcVal + ')';
+                    self._hideColorPalettePanel();
+                });
+            };
+
+            rowWidth.appendChild(lblW);
+            rowWidth.appendChild(stepper);
+            rowWidth.appendChild(colorPickBtn);
+            modal.appendChild(rowWidth);
+
+            var rowApply = document.createElement('div');
+            rowApply.className = 'retorica-ui-row';
+            rowApply.style.marginBottom = '0';
+
+            var applyBtn = document.createElement('button');
+            applyBtn.type = 'button';
+            applyBtn.className = 'retorica-ui-chip is-selected';
+            applyBtn.innerText = 'APLICAR BORDE ✓';
+            applyBtn.onclick = function() {
+                var borderCss = bwVal + 'px solid ' + bcVal;
+                self._saveLastUsedColor(bcVal);
+                if (scopeMode === 'cell') {
+                    cell.style.border = borderCss;
+                    self.notify("Borde de celda actualizado ✓");
+                } else {
+                    table.setAttribute('data-border-w', String(bwVal));
+                    table.setAttribute('data-border-c', bcVal);
+                    var allCells = table.querySelectorAll('td, th');
+                    for (var i = 0; i < allCells.length; i++) {
+                        allCells[i].style.border = borderCss;
+                    }
+                    self.notify("Borde de tabla actualizado ✓");
+                }
+                self._hideTableOptionsModal();
+                self._updateTableCursorBadgePos();
+                self.updateCounters();
+                self.triggerAutoSave();
+            };
+
+            rowApply.appendChild(applyBtn);
+            modal.appendChild(rowApply);
+        });
     },
 
     _tableManageCell: function() {
+        var self = this;
         var cell = this._activeTableCell;
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
-        var action = prompt("Celda activa: 1 = Vaciar contenido, 2 = Eliminar celda", "1");
-        if (!action) return;
+        this._openTableOptionsModal('CELDA ACTIVA', function(modal) {
+            var row = document.createElement('div');
+            row.className = 'retorica-ui-row';
+            row.style.marginBottom = '0';
 
-        if (action.trim() === '1') {
-            cell.innerHTML = '&nbsp;';
-            this.notify("Contenido de celda limpiado ✓");
-        } else if (action.trim() === '2') {
-            if (tr.cells && tr.cells.length > 1) {
-                var idx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
-                tr.deleteCell(idx);
-                var safeIdx = Math.max(0, Math.min(idx, tr.cells.length - 1));
-                this._activeTableCell = tr.cells[safeIdx] || null;
-                this.notify("Celda eliminada ✓");
-            } else if (table.rows && table.rows.length > 1) {
-                this._tableDeleteRow();
-                return;
-            } else {
-                this._removeTableElement(table);
-                return;
-            }
-        }
+            var clearBtn = document.createElement('button');
+            clearBtn.type = 'button';
+            clearBtn.className = 'retorica-ui-chip is-selected';
+            clearBtn.innerText = 'VACIAR CELDA';
+            clearBtn.onclick = function() {
+                cell.innerHTML = '&nbsp;';
+                self._hideTableOptionsModal();
+                self.updateCounters();
+                self.triggerAutoSave();
+                self.notify("Contenido de celda limpiado ✓");
+            };
 
-        this.updateCounters();
-        this.triggerAutoSave();
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'retorica-ui-chip';
+            delBtn.style.color = '#ef4444';
+            delBtn.innerText = 'ELIMINAR CELDA';
+            delBtn.onclick = function() {
+                self._hideTableOptionsModal();
+                if (tr.cells && tr.cells.length > 1) {
+                    var idx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
+                    tr.deleteCell(idx);
+                    var safeIdx = Math.max(0, Math.min(idx, tr.cells.length - 1));
+                    self._activeTableCell = tr.cells[safeIdx] || null;
+                    self._updateTableCursorBadgePos();
+                    self.updateCounters();
+                    self.triggerAutoSave();
+                    self.notify("Celda eliminada ✓");
+                } else if (table.rows && table.rows.length > 1) {
+                    self._tableDeleteRow();
+                } else {
+                    self._removeTableElement(table);
+                }
+            };
+
+            row.appendChild(clearBtn);
+            row.appendChild(delBtn);
+            modal.appendChild(row);
+        });
     },
 
-_resolveTableScopeCells: function(table, cell, askScope) {
-        if (!table || !cell) return [];
-        var mode = 'cell';
-        if (askScope) {
-            var opt = prompt("Aplicar a: 1 = Celda actual, 2 = Toda la fila, 3 = Toda la tabla", "1");
-            if (opt === null) return null;
-            var clean = String(opt).replace(/^\s+|\s+$/g, '');
-            if (clean === '2') mode = 'row';
-            else if (clean === '3') mode = 'table';
-        }
+    _resolveTableScopeCells: function(table, cell, onResolved) {
+        if (!table || !cell) return;
+        this._openTableOptionsModal('APLICAR ALINEACIÓN A', function(modal) {
+            var row = document.createElement('div');
+            row.className = 'retorica-ui-row';
+            row.style.marginBottom = '0';
 
-        var list = [];
-        if (mode === 'cell') {
-            list.push(cell);
-        } else if (mode === 'row') {
-            var tr = this._closestByTag(cell, ['TR']);
-            if (tr && tr.cells) {
-                for (var i = 0; i < tr.cells.length; i++) {
-                    list.push(tr.cells[i]);
-                }
-            }
-        } else {
-            var all = table.getElementsByTagName ? table.getElementsByTagName('td') : table.querySelectorAll('td, th');
-            for (var j = 0; j < all.length; j++) {
-                list.push(all[j]);
-            }
-            if (table.getElementsByTagName) {
-                var ths = table.getElementsByTagName('th');
-                for (var k = 0; k < ths.length; k++) {
-                    list.push(ths[k]);
-                }
-            }
-        }
-        return list;
+            var makeOpt = function(label, mode) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = mode === 'cell' ? 'retorica-ui-chip is-selected' : 'retorica-ui-chip';
+                btn.innerText = label;
+                btn.onclick = function() {
+                    var list = [];
+                    if (mode === 'cell') {
+                        list.push(cell);
+                    } else if (mode === 'row') {
+                        var tr = RetoricaUI._closestByTag(cell, ['TR']);
+                        if (tr && tr.cells) {
+                            for (var i = 0; i < tr.cells.length; i++) list.push(tr.cells[i]);
+                        }
+                    } else {
+                        var all = table.getElementsByTagName ? table.getElementsByTagName('td') : table.querySelectorAll('td, th');
+                        for (var j = 0; j < all.length; j++) list.push(all[j]);
+                        if (table.getElementsByTagName) {
+                            var ths = table.getElementsByTagName('th');
+                            for (var k = 0; k < ths.length; k++) list.push(ths[k]);
+                        }
+                    }
+                    RetoricaUI._hideTableOptionsModal();
+                    onResolved(list);
+                };
+                return btn;
+            };
+
+            row.appendChild(makeOpt('CELDA', 'cell'));
+            row.appendChild(makeOpt('FILA', 'row'));
+            row.appendChild(makeOpt('TABLA', 'table'));
+            modal.appendChild(row);
+        });
     },
 
     _tableSetTextAlign: function(alignValue) {
+        var self = this;
         var cell = this._activeTableCell;
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
 
-        var targets = this._resolveTableScopeCells(table, cell, true);
-        if (!targets) return;
-
-        for (var i = 0; i < targets.length; i++) {
-            targets[i].style.textAlign = alignValue;
-        }
-
-        this.updateCounters();
-        this.triggerAutoSave();
-        this.notify("Alineación horizontal aplicada ✓");
+        this._resolveTableScopeCells(table, cell, function(targets) {
+            for (var i = 0; i < targets.length; i++) {
+                targets[i].style.textAlign = alignValue;
+            }
+            self.updateCounters();
+            self.triggerAutoSave();
+            self.notify("Alineación horizontal aplicada ✓");
+        });
     },
 
     _tableSetVerticalAlign: function(vAlignValue) {
+        var self = this;
         var cell = this._activeTableCell;
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
 
-        var targets = this._resolveTableScopeCells(table, cell, true);
-        if (!targets) return;
-
-        for (var i = 0; i < targets.length; i++) {
-            targets[i].style.verticalAlign = vAlignValue;
-        }
-
-        this.updateCounters();
-        this.triggerAutoSave();
-        this.notify("Alineación vertical aplicada ✓");
+        this._resolveTableScopeCells(table, cell, function(targets) {
+            for (var i = 0; i < targets.length; i++) {
+                targets[i].style.verticalAlign = vAlignValue;
+            }
+            self.updateCounters();
+            self.triggerAutoSave();
+            self.notify("Alineación vertical aplicada ✓");
+        });
     },
 
     _tableToggleAutoFit: function() {
@@ -660,65 +1123,128 @@ _resolveTableScopeCells: function(table, cell, askScope) {
             this.notify("Ancho completo restaurado ✓");
         }
 
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
     },
-    
+
     insertAdvancedTable: function() {
+        var self = this;
         var editor = document.getElementById('editor-body');
         if (!editor) return;
 
-        var rows = prompt("Número de filas:", "3");
-        if (!rows || isNaN(rows) || parseInt(rows, 10) < 1) return;
+        var rCount = 3;
+        var cCount = 3;
+        var borderWidth = 1;
+        var borderColor = this._lastUsedColor || '#2d3748';
 
-        var cols = prompt("Número de columnas:", "3");
-        if (!cols || isNaN(cols) || parseInt(cols, 10) < 1) return;
+        this._openTableOptionsModal('NUEVA TABLA', function(modal) {
+            var rowDims = document.createElement('div');
+            rowDims.className = 'retorica-ui-row';
 
-        var borderWidth = prompt("Grosor del borde en px:", "1");
-        if (borderWidth === null || isNaN(parseInt(borderWidth, 10)) || parseInt(borderWidth, 10) < 0) borderWidth = "1";
-        borderWidth = String(parseInt(borderWidth, 10));
+            var makeStepper = function(label, initialVal, onChange) {
+                var box = document.createElement('div');
+                box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:4px;';
+                var lbl = document.createElement('span');
+                lbl.style.cssText = 'font-size:0.62rem;font-weight:800;color:var(--text-muted);';
+                lbl.innerText = label;
 
-        var borderColor = prompt("Color del borde (Código HEX o Nombre, ej. #00d2ff o #ffffff):", "#2d3748");
-        if (!borderColor) borderColor = "#2d3748";
+                var st = document.createElement('div');
+                st.className = 'retorica-stepper';
+                var val = initialVal;
+                var mBtn = document.createElement('button');
+                mBtn.type = 'button';
+                mBtn.innerText = '-';
+                var num = document.createElement('span');
+                num.innerText = String(val);
+                var pBtn = document.createElement('button');
+                pBtn.type = 'button';
+                pBtn.innerText = '+';
 
-        var rCount = parseInt(rows, 10);
-        var cCount = parseInt(cols, 10);
-        var cellBorder = borderWidth + 'px solid ' + borderColor;
+                mBtn.onclick = function() {
+                    if (val > 1) { val--; num.innerText = String(val); onChange(val); }
+                };
+                pBtn.onclick = function() {
+                    if (val < 20) { val++; num.innerText = String(val); onChange(val); }
+                };
 
-        var tableHTML = '<table data-border-w="' + borderWidth + '" data-border-c="' + borderColor + '" style="width:100%; border-collapse:collapse; margin:10px 0; table-layout:auto;">';
+                st.appendChild(mBtn);
+                st.appendChild(num);
+                st.appendChild(pBtn);
+                box.appendChild(lbl);
+                box.appendChild(st);
+                return box;
+            };
 
-        for (var r = 0; r < rCount; r++) {
-            tableHTML += '<tr>';
-            for (var c = 0; c < cCount; c++) {
-                tableHTML += '<td style="border:' + cellBorder + '; padding:8px; min-width:30px;">&nbsp;</td>';
-            }
-            tableHTML += '</tr>';
-        }
-        tableHTML += '</table><br>';
+            rowDims.appendChild(makeStepper('FILAS', rCount, function(v) { rCount = v; }));
+            rowDims.appendChild(makeStepper('COLUMNAS', cCount, function(v) { cCount = v; }));
+            rowDims.appendChild(makeStepper('BORDE PX', borderWidth, function(v) { borderWidth = v; }));
+            modal.appendChild(rowDims);
 
-        editor.focus();
-        var inserted = false;
-        if (typeof document.execCommand === 'function') {
-            try {
-                inserted = document.execCommand('insertHTML', false, tableHTML);
-            } catch (err) {
-                inserted = false;
-            }
-        }
+            var rowColor = document.createElement('div');
+            rowColor.className = 'retorica-ui-row';
 
-        if (!inserted) {
-            var tempWrap = document.createElement('div');
-            tempWrap.innerHTML = tableHTML;
-            var frag = document.createDocumentFragment();
-            while (tempWrap.firstChild) {
-                frag.appendChild(tempWrap.firstChild);
-            }
-            editor.appendChild(frag);
-        }
+            var colorBtn = document.createElement('button');
+            colorBtn.type = 'button';
+            colorBtn.className = 'retorica-ui-chip';
+            colorBtn.style.borderColor = borderColor;
+            colorBtn.innerText = 'COLOR BORDE (' + borderColor + ')';
+            colorBtn.onclick = function() {
+                self._openColorPalette('table-border', function(chosenHex) {
+                    borderColor = chosenHex;
+                    colorBtn.style.borderColor = borderColor;
+                    colorBtn.innerText = 'COLOR BORDE (' + borderColor + ')';
+                    self._hideColorPalettePanel();
+                });
+            };
 
-        this.initTableEditor();
-        this.updateCounters();
-        this.triggerAutoSave();
+            var createBtn = document.createElement('button');
+            createBtn.type = 'button';
+            createBtn.className = 'retorica-ui-chip is-selected';
+            createBtn.innerText = 'INSERTAR ✓';
+            createBtn.onclick = function() {
+                self._saveLastUsedColor(borderColor);
+                var cellBorder = borderWidth + 'px solid ' + borderColor;
+                var tableHTML = '<table data-border-w="' + borderWidth + '" data-border-c="' + borderColor + '" style="width:100%; border-collapse:collapse; margin:10px 0; table-layout:auto;">';
+                for (var r = 0; r < rCount; r++) {
+                    tableHTML += '<tr>';
+                    for (var c = 0; c < cCount; c++) {
+                        tableHTML += '<td style="border:' + cellBorder + '; padding:8px; min-width:30px;">&nbsp;</td>';
+                    }
+                    tableHTML += '</tr>';
+                }
+                tableHTML += '</table><br>';
+
+                editor.focus();
+                var inserted = false;
+                if (typeof document.execCommand === 'function') {
+                    try {
+                        inserted = document.execCommand('insertHTML', false, tableHTML);
+                    } catch (err) {
+                        inserted = false;
+                    }
+                }
+                if (!inserted) {
+                    var tempWrap = document.createElement('div');
+                    tempWrap.innerHTML = tableHTML;
+                    var frag = document.createDocumentFragment();
+                    while (tempWrap.firstChild) {
+                        frag.appendChild(tempWrap.firstChild);
+                    }
+                    editor.appendChild(frag);
+                }
+
+                self._hideTableOptionsModal();
+                self.initTableEditor();
+                self.updateCounters();
+                self.triggerAutoSave();
+                self.notify("Tabla insertada ✓");
+            };
+
+            rowColor.appendChild(colorBtn);
+            rowColor.appendChild(createBtn);
+            modal.appendChild(rowColor);
+        });
     },
 
     installPWA: function() {
@@ -777,7 +1303,7 @@ _resolveTableScopeCells: function(table, cell, askScope) {
     initTouchGestures: function() {
         var self = this;
         document.addEventListener('touchstart', function(e) {
-            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || e.target.closest('.main-view'))) {
+            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || e.target.closest('.main-view') || e.target.closest('#retorica-table-toolbar') || e.target.closest('.retorica-ui-modal'))) {
                 self.state.touchStartX = 0;
                 return;
             }
@@ -806,11 +1332,22 @@ _resolveTableScopeCells: function(table, cell, askScope) {
     },
 
     initViewportFix: function() {
+        var self = this;
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', function() {
                 var view = document.getElementById('viewport-ctx');
                 if (view) {
                     view.style.height = window.visualViewport.height + "px";
+                }
+                self._updateTableCursorBadgePos();
+                if (self._tableToolbarEl && self._tableToolbarEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 52);
+                }
+                if (self._tableOptionsModalEl && self._tableOptionsModalEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._tableOptionsModalEl, 122);
+                }
+                if (self._colorPanelEl && self._colorPanelEl.className.indexOf('is-visible') !== -1) {
+                    self._positionFloatingElementAboveKeyboard(self._colorPanelEl, 118);
                 }
             });
         }
@@ -825,7 +1362,6 @@ _resolveTableScopeCells: function(table, cell, askScope) {
         }
     },
 
-    // --- CORRECCIÓN DE CERRADO EXPLÍCITO ---
     closeSidebar: function() {
         var sidebar = document.getElementById('sidebar');
         if (sidebar && sidebar.classList.contains('active')) {
@@ -849,30 +1385,30 @@ _resolveTableScopeCells: function(table, cell, askScope) {
     },
 
     updateCounters: function() {
-    var body = document.getElementById('editor-body');
-    var text = body ? (body.innerText || body.textContent || "") : "";
-    
-    var chars = text.length;
-    var words = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
-    var lines = text === "" ? 1 : text.split('\n').length;
-    
-    var elChars = document.getElementById('count-chars');
-    var elWords = document.getElementById('count-words');
-    var elLines = document.getElementById('count-lines');
+        var body = document.getElementById('editor-body');
+        var text = body ? (body.innerText || body.textContent || "") : "";
+        
+        var chars = text.length;
+        var words = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
+        var lines = text === "" ? 1 : text.split('\n').length;
+        
+        var elChars = document.getElementById('count-chars');
+        var elWords = document.getElementById('count-words');
+        var elLines = document.getElementById('count-lines');
 
-    if (elChars) {
-        var icon = elChars.querySelector('span.icon-raw');
-        elChars.innerHTML = (icon ? icon.outerHTML + " " : "") + "CHARS: " + chars;
-    }
-    if (elWords) {
-        var icon = elWords.querySelector('span.icon-raw');
-        elWords.innerHTML = (icon ? icon.outerHTML + " " : "") + "WORDS: " + words;
-    }
-    if (elLines) {
-        var icon = elLines.querySelector('span.icon-raw');
-        elLines.innerHTML = (icon ? icon.outerHTML + " " : "") + "LINES: " + lines;
-    }
-},
+        if (elChars) {
+            var icon = elChars.querySelector('span.icon-raw');
+            elChars.innerHTML = (icon ? icon.outerHTML + " " : "") + "CHARS: " + chars;
+        }
+        if (elWords) {
+            var icon = elWords.querySelector('span.icon-raw');
+            elWords.innerHTML = (icon ? icon.outerHTML + " " : "") + "WORDS: " + words;
+        }
+        if (elLines) {
+            var icon = elLines.querySelector('span.icon-raw');
+            elLines.innerHTML = (icon ? icon.outerHTML + " " : "") + "LINES: " + lines;
+        }
+    },
 
     notify: function(msg) {
         var toast = document.getElementById('toast-notif');
