@@ -28,6 +28,7 @@ var RetoricaUI = {
             editor.oninput = function() {
                 RetoricaUI.updateCounters();
                 RetoricaUI.triggerAutoSave();
+                RetoricaUI._syncActiveCellFromSelection();
                 RetoricaUI._updateTableCursorBadgePos();
             };
 
@@ -131,7 +132,7 @@ var RetoricaUI = {
         '#f3f4f6', '#a0aec0', '#2d3748', '#1a202c'
     ],
     _colorPanelEl: null,
-    _colorTargetContext: 'text', // 'text' | 'table-border'
+    _colorTargetContext: 'text',
     _savedColorRange: null,
 
     _loadLastUsedColor: function() {
@@ -282,12 +283,14 @@ var RetoricaUI = {
         var panel = this._ensureColorPalettePanel();
         this._refreshColorSwatchesUI();
         panel.className = 'retorica-ui-modal is-visible';
+        panel.style.setProperty('display', 'block', 'important');
         this._positionFloatingElementAboveKeyboard(panel, 118);
     },
 
     _hideColorPalettePanel: function() {
         if (this._colorPanelEl) {
             this._colorPanelEl.className = 'retorica-ui-modal';
+            this._colorPanelEl.style.setProperty('display', 'none', 'important');
         }
         this._onColorSelectedCallback = null;
     },
@@ -326,7 +329,6 @@ var RetoricaUI = {
 
         if (typeof document.execCommand === 'function') {
             try {
-                // Permite reaplicar siempre el último color sin importar el estado previo
                 document.execCommand('foreColor', false, color === '#ff0000' ? '#fe0000' : '#000000');
                 document.execCommand('foreColor', false, color);
             } catch (err) {}
@@ -351,6 +353,9 @@ var RetoricaUI = {
 
     _closestByTag: function(node, tagList) {
         var curr = node;
+        while (curr && curr.nodeType !== 1) {
+            curr = curr.parentNode;
+        }
         while (curr && curr.nodeType === 1) {
             var tag = (curr.tagName || '').toUpperCase();
             for (var i = 0; i < tagList.length; i++) {
@@ -358,6 +363,28 @@ var RetoricaUI = {
             }
             if (tag === 'DIV' && curr.id === 'editor-body') break;
             curr = curr.parentNode;
+        }
+        return null;
+    },
+
+    _syncActiveCellFromSelection: function() {
+        var editor = document.getElementById('editor-body');
+        if (!editor) return null;
+        if (this._activeTableCell && editor.contains(this._activeTableCell)) {
+            return this._activeTableCell;
+        }
+        if (window.getSelection) {
+            try {
+                var sel = window.getSelection();
+                if (sel && sel.rangeCount > 0) {
+                    var node = sel.anchorNode || sel.getRangeAt(0).commonAncestorContainer;
+                    var cell = this._closestByTag(node, ['TD', 'TH']);
+                    if (cell && editor.contains(cell)) {
+                        this._activeTableCell = cell;
+                        return cell;
+                    }
+                }
+            } catch (err) {}
         }
         return null;
     },
@@ -424,15 +451,24 @@ var RetoricaUI = {
         }
         if (!badge.getAttribute('data-bound')) {
             badge.setAttribute('data-bound', '1');
-            badge.addEventListener('click', function(e) {
+            var openMenuFromBadge = function(e) {
                 if (e) {
                     if (e.preventDefault) e.preventDefault();
                     if (e.stopPropagation) e.stopPropagation();
                 }
+                var cell = self._syncActiveCellFromSelection();
+                if (!cell) {
+                    var editor = document.getElementById('editor-body');
+                    cell = editor ? editor.querySelector('td, th') : null;
+                    if (cell) self._activeTableCell = cell;
+                }
                 if (self._activeTableCell) {
                     self._showTableToolbar();
                 }
-            }, false);
+            };
+            badge.addEventListener('pointerdown', openMenuFromBadge, false);
+            badge.addEventListener('touchend', openMenuFromBadge, false);
+            badge.addEventListener('click', openMenuFromBadge, false);
         }
         this._tableCursorBadgeEl = badge;
         return badge;
@@ -440,29 +476,29 @@ var RetoricaUI = {
 
     _updateTableCursorBadgePos: function() {
         var badge = this._ensureTableCursorBadge();
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         var editor = document.getElementById('editor-body');
         if (!cell || !editor || !editor.contains(cell)) {
             badge.className = '';
-            badge.style.display = 'none';
+            badge.style.setProperty('display', 'none', 'important');
             return;
         }
 
         var rect = cell.getBoundingClientRect();
         if (rect.width <= 0 && rect.height <= 0) {
             badge.className = '';
-            badge.style.display = 'none';
+            badge.style.setProperty('display', 'none', 'important');
             return;
         }
 
-        var topPx = Math.max(66, rect.top - 22);
-        var maxTop = window.innerHeight - 36;
+        var topPx = Math.max(66, rect.top - 24);
+        var maxTop = window.innerHeight - 38;
         if (topPx > maxTop) topPx = Math.max(66, rect.bottom + 4);
 
-        var leftPx = Math.max(10, Math.min(window.innerWidth - 82, rect.left));
-        badge.style.top = topPx + 'px';
-        badge.style.left = leftPx + 'px';
-        badge.style.display = 'inline-flex';
+        var leftPx = Math.max(10, Math.min(window.innerWidth - 88, rect.left));
+        badge.style.setProperty('top', topPx + 'px', 'important');
+        badge.style.setProperty('left', leftPx + 'px', 'important');
+        badge.style.setProperty('display', 'inline-flex', 'important');
         if (badge.className.indexOf('is-visible') === -1) {
             badge.className += ' is-visible';
         }
@@ -482,6 +518,7 @@ var RetoricaUI = {
     _hideTableOptionsModal: function() {
         if (this._tableOptionsModalEl) {
             this._tableOptionsModalEl.className = 'retorica-ui-modal';
+            this._tableOptionsModalEl.style.setProperty('display', 'none', 'important');
             this._tableOptionsModalEl.innerHTML = '';
         }
     },
@@ -507,6 +544,7 @@ var RetoricaUI = {
         contentBuilderFn(modal);
 
         modal.className = 'retorica-ui-modal is-visible';
+        modal.style.setProperty('display', 'block', 'important');
         this._positionFloatingElementAboveKeyboard(modal, 122);
     },
 
@@ -617,6 +655,9 @@ var RetoricaUI = {
             };
 
             editor.addEventListener('click', onCellSelect, false);
+            editor.addEventListener('touchend', function(e) {
+                setTimeout(function() { onCellSelect(e); }, 20);
+            }, false);
 
             var scrollCont = document.getElementById('viewport-ctx');
             if (scrollCont) {
@@ -644,44 +685,62 @@ var RetoricaUI = {
             if (this._tableToolbarEl.className.indexOf('is-visible') === -1) {
                 this._tableToolbarEl.className += ' is-visible';
             }
+            this._tableToolbarEl.style.setProperty('display', 'flex', 'important');
             this._positionFloatingElementAboveKeyboard(this._tableToolbarEl, 52);
         }
         this._updateTableCursorBadgePos();
     },
 
-    _hideTableToolbar: function() {
+    _hideTableToolbar: function(clearActiveCell) {
         if (this._tableToolbarEl) {
             this._tableToolbarEl.className = this._tableToolbarEl.className.replace(/\s*is-visible\b/g, '');
-            this._tableToolbarEl.style.display = 'none';
+            this._tableToolbarEl.style.setProperty('display', 'none', 'important');
         }
-        this._activeTableCell = null;
+        if (clearActiveCell !== false) {
+            this._activeTableCell = null;
+        }
         this._updateTableCursorBadgePos();
     },
 
     _removeTableElement: function(table) {
         if (!table) return;
-        var nextSibling = table.nextSibling;
+        var editor = document.getElementById('editor-body');
+
+        if (window.getSelection) {
+            try {
+                var sel = window.getSelection();
+                if (sel) sel.removeAllRanges();
+            } catch (err) {}
+        }
+
         if (table.parentNode) {
             table.parentNode.removeChild(table);
+        } else if (table.remove) {
+            table.remove();
         }
-        this._hideTableToolbar();
+
+        this._activeTableCell = null;
+        this._hideTableToolbar(true);
         this._hideTableOptionsModal();
-        var editor = document.getElementById('editor-body');
+
         if (editor) {
-            if (!nextSibling && editor.childNodes.length === 0) {
+            var remainingTables = editor.getElementsByTagName('table');
+            if (remainingTables.length === 0 && (editor.innerText || editor.textContent || '').trim() === '') {
                 editor.innerHTML = '';
             }
             if (editor.focus) {
                 try { editor.focus(); } catch (err) {}
             }
         }
+
+        this._updateTableCursorBadgePos();
         this.updateCounters();
         this.triggerAutoSave();
         this.notify("Tabla eliminada ✓");
     },
 
     _tableDeleteTable: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         var table = cell ? this._closestByTag(cell, ['TABLE']) : null;
         if (!table) {
             var editor = document.getElementById('editor-body');
@@ -701,7 +760,7 @@ var RetoricaUI = {
     },
 
     _tableAddRow: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
@@ -730,14 +789,14 @@ var RetoricaUI = {
     },
 
     _tableDeleteRow: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
-        var allRows = table.rows;
-        if (!allRows || allRows.length <= 1) {
+        var trList = table.getElementsByTagName('tr');
+        if (!trList || trList.length <= 1) {
             this._removeTableElement(table);
             return;
         }
@@ -748,12 +807,17 @@ var RetoricaUI = {
             tr.parentNode.removeChild(tr);
         }
 
+        if (table.getElementsByTagName('tr').length === 0) {
+            this._removeTableElement(table);
+            return;
+        }
+
         if (nextRow && nextRow.cells && nextRow.cells.length > 0) {
             var safeIdx = Math.max(0, Math.min(colIdx, nextRow.cells.length - 1));
             this._activeTableCell = nextRow.cells[safeIdx] || nextRow.cells[0];
         } else {
             this._activeTableCell = null;
-            this._hideTableToolbar();
+            this._hideTableToolbar(true);
         }
 
         this._updateTableCursorBadgePos();
@@ -763,14 +827,14 @@ var RetoricaUI = {
     },
 
     _tableAddCol: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
         var colIdx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
-        var rows = table.rows;
+        var rows = table.getElementsByTagName('tr');
         for (var r = 0; r < rows.length; r++) {
             var row = rows[r];
             var targetCell = row.cells[colIdx] || row.cells[row.cells.length - 1];
@@ -794,14 +858,14 @@ var RetoricaUI = {
     },
 
     _tableDeleteCol: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
         if (!tr || !table) return;
 
         var colIdx = typeof cell.cellIndex === 'number' ? cell.cellIndex : 0;
-        var rows = table.rows;
+        var rows = table.getElementsByTagName('tr');
         if (!rows[0] || !rows[0].cells || rows[0].cells.length <= 1) {
             this._removeTableElement(table);
             return;
@@ -813,12 +877,17 @@ var RetoricaUI = {
             }
         }
 
+        if (!rows[0] || rows[0].cells.length === 0) {
+            this._removeTableElement(table);
+            return;
+        }
+
         var fallbackCell = (tr.cells && tr.cells.length > 0)
             ? (tr.cells[Math.max(0, Math.min(colIdx, tr.cells.length - 1))] || tr.cells[0])
             : null;
         this._activeTableCell = fallbackCell;
         if (!fallbackCell) {
-            this._hideTableToolbar();
+            this._hideTableToolbar(true);
         }
 
         this._updateTableCursorBadgePos();
@@ -829,12 +898,12 @@ var RetoricaUI = {
 
     _tableEditBorders: function() {
         var self = this;
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
 
-        var scopeMode = 'cell'; // 'cell' | 'table'
+        var scopeMode = 'cell';
         var bwVal = parseInt(table.getAttribute('data-border-w') || '1', 10);
         if (isNaN(bwVal) || bwVal < 0) bwVal = 1;
         var bcVal = this._lastUsedColor || table.getAttribute('data-border-c') || '#2d3748';
@@ -952,7 +1021,7 @@ var RetoricaUI = {
 
     _tableManageCell: function() {
         var self = this;
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var tr = this._closestByTag(cell, ['TR']);
         var table = tr ? this._closestByTag(tr, ['TABLE']) : null;
@@ -991,7 +1060,7 @@ var RetoricaUI = {
                     self.updateCounters();
                     self.triggerAutoSave();
                     self.notify("Celda eliminada ✓");
-                } else if (table.rows && table.rows.length > 1) {
+                } else if (table.getElementsByTagName('tr').length > 1) {
                     self._tableDeleteRow();
                 } else {
                     self._removeTableElement(table);
@@ -1048,7 +1117,7 @@ var RetoricaUI = {
 
     _tableSetTextAlign: function(alignValue) {
         var self = this;
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
@@ -1065,7 +1134,7 @@ var RetoricaUI = {
 
     _tableSetVerticalAlign: function(vAlignValue) {
         var self = this;
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         if (!cell) return;
         var table = this._closestByTag(cell, ['TABLE']);
         if (!table) return;
@@ -1081,7 +1150,7 @@ var RetoricaUI = {
     },
 
     _tableToggleAutoFit: function() {
-        var cell = this._activeTableCell;
+        var cell = this._syncActiveCellFromSelection();
         var table = cell ? this._closestByTag(cell, ['TABLE']) : null;
         if (!table) {
             var editor = document.getElementById('editor-body');
@@ -1236,6 +1305,16 @@ var RetoricaUI = {
 
                 self._hideTableOptionsModal();
                 self.initTableEditor();
+
+                var allTables = editor.getElementsByTagName('table');
+                var newestTable = allTables.length > 0 ? allTables[allTables.length - 1] : null;
+                var firstCell = newestTable ? newestTable.querySelector('td, th') : null;
+                if (firstCell) {
+                    self._activeTableCell = firstCell;
+                    self._updateTableCursorBadgePos();
+                    self._showTableToolbar();
+                }
+
                 self.updateCounters();
                 self.triggerAutoSave();
                 self.notify("Tabla insertada ✓");
