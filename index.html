@@ -690,7 +690,7 @@
         }
 
         /* ========================================== */
-        /* PUNTO 1, 2, 3 Y 4: BARRA TABLA, MARCA Y PANELES UI */
+        /* BARRA TABLA, MARCA Y PANELES UI */
         /* ========================================== */
         .retorica-table-toolbar {
             display: none;
@@ -698,7 +698,7 @@
             bottom: 52px;
             left: 50%;
             transform: translateX(-50%);
-            z-index: 2600;
+            z-index: 4200 !important;
             background: var(--bg-sidebar);
             border: 1px solid var(--border);
             border-bottom: 3px solid var(--btn-shadow);
@@ -714,7 +714,7 @@
         }
 
         .retorica-table-toolbar.is-visible {
-            display: flex;
+            display: flex !important;
             align-items: center;
             gap: 6px;
         }
@@ -800,14 +800,14 @@
         #retorica-table-cursor-badge {
             display: none;
             position: fixed;
-            z-index: 2550;
+            z-index: 4100 !important;
             background: var(--bg-sidebar);
             color: var(--text-main);
             border: 1px solid #ff6600;
             border-bottom: 2px solid #d50000;
             border-radius: 999px;
-            padding: 3px 9px;
-            font-size: 0.62rem;
+            padding: 4px 11px;
+            font-size: 0.64rem;
             font-weight: 800;
             letter-spacing: 0.4px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
@@ -817,16 +817,16 @@
         }
 
         #retorica-table-cursor-badge.is-visible {
-            display: inline-flex;
+            display: inline-flex !important;
             align-items: center;
             gap: 4px;
         }
 
-        /* Paneles propios de Retórica (reemplazan cuadros nativos en tablas y colores) */
+        /* Paneles propios de Retórica */
         .retorica-ui-modal {
             display: none;
             position: fixed;
-            z-index: 3200;
+            z-index: 4500 !important;
             left: 50%;
             bottom: 118px;
             transform: translateX(-50%);
@@ -842,7 +842,7 @@
         }
 
         .retorica-ui-modal.is-visible {
-            display: block;
+            display: block !important;
         }
 
         .retorica-ui-modal-title {
@@ -1421,7 +1421,6 @@
                     try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
                 });
 
-                // Respaldo táctil directo para Android 5+
                 elem.addEventListener('touchstart', function(e) {
                     if (e.touches && e.touches[0]) {
                         onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, e);
