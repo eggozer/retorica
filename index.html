@@ -695,7 +695,7 @@
         .retorica-table-toolbar {
             display: none;
             position: fixed;
-            bottom: 52px;
+            bottom: 44px;
             left: 50%;
             transform: translateX(-50%);
             z-index: 4200 !important;
@@ -711,6 +711,7 @@
             white-space: nowrap;
             -webkit-overflow-scrolling: touch;
             user-select: none;
+            touch-action: pan-x;
         }
 
         .retorica-table-toolbar.is-visible {
@@ -1318,14 +1319,40 @@
             }
         });
 
+        /* ETIQUETA: ESTADO DE POSICIONAMIENTO Y TECLADO DEL MENÚ */
         var activeDragElement = null;
+        var dragMovedDistance = 0;
         var startX = 0;
         var startY = 0;
         var initialLeft = 0;
         var initialTop = 0;
 
+        function hasManualPosition(elem) {
+            if (!elem) return false;
+            var manualKey = elem.getAttribute('data-manual-key');
+            if (manualKey) {
+                try {
+                    return localStorage.getItem(manualKey) === '1';
+                } catch (err) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function markManualPosition(elem) {
+            if (!elem) return;
+            var manualKey = elem.getAttribute('data-manual-key');
+            if (manualKey) {
+                try {
+                    localStorage.setItem(manualKey, '1');
+                } catch (err) {}
+            }
+        }
+
         function applySavedPosition(elem) {
             if (!elem) return;
+            if (!hasManualPosition(elem)) return;
             var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
             var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
             var savedX = localStorage.getItem(storageKeyX);
@@ -1346,7 +1373,9 @@
             }
         }
 
+        /* ETIQUETA: ARRASTRE LIBRE CON MEMORIA DE POSICIÓN */
         window.RetoricaDragManager = {
+            hasManualPosition: hasManualPosition,
             applySaved: applySavedPosition,
             initElement: function(elem, handleSelector) {
                 if (!elem) return;
@@ -1355,15 +1384,18 @@
                 if (elem.getAttribute('data-drag-bound') === '1') return;
                 elem.setAttribute('data-drag-bound', '1');
 
+                var isToolbar = elem.id === 'retorica-table-toolbar';
+
                 var onStart = function(clientX, clientY, target, e) {
                     if (handleSelector) {
                         var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
-                        if (!hasHandle) return;
+                        if (!hasHandle && !isToolbar) return;
                     } else if (target && target.closest && target.closest('button')) {
                         return;
                     }
 
                     activeDragElement = elem;
+                    dragMovedDistance = 0;
                     var rect = elem.getBoundingClientRect();
                     elem.style.setProperty('left', rect.left + 'px', 'important');
                     elem.style.setProperty('top', rect.top + 'px', 'important');
@@ -1374,14 +1406,17 @@
                     startY = clientY;
                     initialLeft = rect.left;
                     initialTop = rect.top;
-
-                    if (e && e.preventDefault) e.preventDefault();
                 };
 
                 var onMove = function(clientX, clientY, e) {
                     if (!activeDragElement || activeDragElement !== elem) return;
                     var dx = clientX - startX;
                     var dy = clientY - startY;
+                    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
+
+                    if (isToolbar && dragMovedDistance < 6) {
+                        return;
+                    }
 
                     var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
                     var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
@@ -1393,6 +1428,7 @@
                     elem.style.setProperty('bottom', 'auto', 'important');
                     elem.style.setProperty('transform', 'none', 'important');
 
+                    markManualPosition(elem);
                     var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
                     var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
                     try {
@@ -1406,6 +1442,7 @@
                 var onEnd = function() {
                     if (activeDragElement === elem) {
                         activeDragElement = null;
+                        dragMovedDistance = 0;
                     }
                 };
 
@@ -1425,7 +1462,7 @@
                     if (e.touches && e.touches[0]) {
                         onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, e);
                     }
-                }, { passive: false });
+                }, { passive: true });
                 elem.addEventListener('touchmove', function(e) {
                     if (e.touches && e.touches[0]) {
                         onMove(e.touches[0].clientX, e.touches[0].clientY, e);
