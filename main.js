@@ -11,7 +11,7 @@ window.addEventListener('beforeinstallprompt', function(e) {
 });
 
 var RetoricaUI = {
-    state: { zoom: 1.0, touchStartX: 0, touchEndX: 0 },
+    state: { zoom: 1.0, touchStartX: 0, touchEndX: 0, touchStartY: 0 },
 
     // ==========================================
     // SECCIÓN 1: INICIALIZACIÓN Y CICLO DE VIDA
@@ -414,24 +414,22 @@ var RetoricaUI = {
 
     _positionFloatingElementAboveKeyboard: function(elem, baseBottomPx) {
         if (!elem) return;
-        var hasCustomPosX = false;
-        var hasCustomPosY = false;
-        try {
-            hasCustomPosX = localStorage.getItem('retorica_table_bar_x') !== null;
-            hasCustomPosY = localStorage.getItem('retorica_table_bar_y') !== null;
-        } catch (err) {}
+        var isManual = false;
+        if (typeof window.RetoricaDragManager !== 'undefined' && window.RetoricaDragManager.hasManualPosition) {
+            isManual = window.RetoricaDragManager.hasManualPosition(elem);
+        }
 
-        var kbInset = this._getKeyboardInsetPx();
-        var targetBottom = (baseBottomPx || 52) + kbInset;
-        var maxBottom = Math.max(12, window.innerHeight - (elem.offsetHeight || 70) - 10);
-        if (targetBottom > maxBottom) targetBottom = maxBottom;
-
-        if (elem.id === 'retorica-table-toolbar' && hasCustomPosX && hasCustomPosY) {
+        if (elem.id === 'retorica-table-toolbar' && isManual) {
             if (typeof window.RetoricaDragManager !== 'undefined' && window.RetoricaDragManager.applySaved) {
                 window.RetoricaDragManager.applySaved(elem);
             }
             return;
         }
+
+        var kbInset = this._getKeyboardInsetPx();
+        var targetBottom = kbInset > 0 ? (kbInset + 4) : (baseBottomPx || 44);
+        var maxBottom = Math.max(4, window.innerHeight - (elem.offsetHeight || 70) - 4);
+        if (targetBottom > maxBottom) targetBottom = maxBottom;
 
         elem.style.setProperty('left', '50%', 'important');
         elem.style.setProperty('top', 'auto', 'important');
@@ -451,7 +449,12 @@ var RetoricaUI = {
         }
         if (!badge.getAttribute('data-bound')) {
             badge.setAttribute('data-bound', '1');
+            var lastBadgeFire = 0;
             var openMenuFromBadge = function(e) {
+                var now = Date.now ? Date.now() : new Date().getTime();
+                if (now - lastBadgeFire < 250) return;
+                lastBadgeFire = now;
+
                 if (e) {
                     if (e.preventDefault) e.preventDefault();
                     if (e.stopPropagation) e.stopPropagation();
@@ -466,7 +469,6 @@ var RetoricaUI = {
                     self._showTableToolbar();
                 }
             };
-            badge.addEventListener('pointerdown', openMenuFromBadge, false);
             badge.addEventListener('touchend', openMenuFromBadge, false);
             badge.addEventListener('click', openMenuFromBadge, false);
         }
@@ -562,6 +564,7 @@ var RetoricaUI = {
             bar.setAttribute('contenteditable', 'false');
             bar.setAttribute('data-pos-key-x', 'retorica_table_bar_x');
             bar.setAttribute('data-pos-key-y', 'retorica_table_bar_y');
+            bar.setAttribute('data-manual-key', 'retorica_table_bar_manual');
 
             var grip = document.createElement('div');
             grip.className = 'retorica-drag-grip';
@@ -668,7 +671,7 @@ var RetoricaUI = {
             window.addEventListener('resize', function() {
                 self._updateTableCursorBadgePos();
                 if (self._tableToolbarEl && self._tableToolbarEl.className.indexOf('is-visible') !== -1) {
-                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 52);
+                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 44);
                 }
                 if (self._tableOptionsModalEl && self._tableOptionsModalEl.className.indexOf('is-visible') !== -1) {
                     self._positionFloatingElementAboveKeyboard(self._tableOptionsModalEl, 122);
@@ -686,7 +689,7 @@ var RetoricaUI = {
                 this._tableToolbarEl.className += ' is-visible';
             }
             this._tableToolbarEl.style.setProperty('display', 'flex', 'important');
-            this._positionFloatingElementAboveKeyboard(this._tableToolbarEl, 52);
+            this._positionFloatingElementAboveKeyboard(this._tableToolbarEl, 44);
         }
         this._updateTableCursorBadgePos();
     },
@@ -1379,32 +1382,72 @@ var RetoricaUI = {
     // ==========================================
     // SECCIÓN 3: GESTIÓN DE GESTOS TÁCTILES Y VIEWPORT
     // ==========================================
+    /* ETIQUETA: PROTECCIÓN DE DESLIZAMIENTO FRENTE A LA BIBLIOTECA */
+    _isIgnoredForLibrarySwipe: function(target) {
+        if (!target) return false;
+        var curr = target;
+        while (curr && curr.nodeType === 1) {
+            var cls = curr.className || '';
+            var id = curr.id || '';
+            if (
+                id === 'retorica-table-toolbar' ||
+                id === 'retorica-table-options-modal' ||
+                id === 'retorica-color-palette-panel' ||
+                id === 'retorica-table-cursor-badge' ||
+                id === 'viewport-ctx' ||
+                id === 'editor-body' ||
+                cls.indexOf('top-navbar') !== -1 ||
+                cls.indexOf('menu-scroll-area') !== -1 ||
+                cls.indexOf('accordion-panel') !== -1 ||
+                cls.indexOf('retorica-table-toolbar') !== -1 ||
+                cls.indexOf('retorica-ui-modal') !== -1
+            ) {
+                return true;
+            }
+            curr = curr.parentNode;
+        }
+        return false;
+    },
+
     initTouchGestures: function() {
         var self = this;
         document.addEventListener('touchstart', function(e) {
-            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || e.target.closest('.main-view') || e.target.closest('#retorica-table-toolbar') || e.target.closest('.retorica-ui-modal'))) {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            if (self._isIgnoredForLibrarySwipe(e.target)) {
                 self.state.touchStartX = 0;
+                self.state.touchStartY = 0;
                 return;
             }
             self.state.touchStartX = e.changedTouches[0].screenX;
-        }, false);
+            self.state.touchStartY = e.changedTouches[0].screenY;
+        }, { passive: true });
 
         document.addEventListener('touchend', function(e) {
-            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || self.state.touchStartX === 0)) {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            if (self.state.touchStartX === 0 || self._isIgnoredForLibrarySwipe(e.target)) {
+                self.state.touchStartX = 0;
+                self.state.touchStartY = 0;
                 return;
             }
             self.state.touchEndX = e.changedTouches[0].screenX;
-            self.handleSwipe();
-        }, false);
+            var endY = e.changedTouches[0].screenY;
+            var absX = Math.abs(self.state.touchEndX - self.state.touchStartX);
+            var absY = Math.abs(endY - self.state.touchStartY);
+            if (absX > absY * 1.6) {
+                self.handleSwipe();
+            }
+            self.state.touchStartX = 0;
+            self.state.touchStartY = 0;
+        }, { passive: true });
     },
 
     handleSwipe: function() {
         var diffX = this.state.touchStartX - this.state.touchEndX;
-        if (diffX < -150) {
+        if (diffX < -170) {
             var sidebar = document.getElementById('sidebar');
             if (sidebar && !sidebar.classList.contains('active')) this.toggleSidebar();
         }
-        if (diffX > 150) {
+        if (diffX > 170) {
             var sidebar = document.getElementById('sidebar');
             if (sidebar && sidebar.classList.contains('active')) this.closeSidebar();
         }
@@ -1420,7 +1463,7 @@ var RetoricaUI = {
                 }
                 self._updateTableCursorBadgePos();
                 if (self._tableToolbarEl && self._tableToolbarEl.className.indexOf('is-visible') !== -1) {
-                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 52);
+                    self._positionFloatingElementAboveKeyboard(self._tableToolbarEl, 44);
                 }
                 if (self._tableOptionsModalEl && self._tableOptionsModalEl.className.indexOf('is-visible') !== -1) {
                     self._positionFloatingElementAboveKeyboard(self._tableOptionsModalEl, 122);
