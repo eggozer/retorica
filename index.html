@@ -1387,26 +1387,26 @@
                 var isToolbar = elem.id === 'retorica-table-toolbar';
 
                 var onStart = function(clientX, clientY, target, e) {
-                    if (handleSelector) {
-                        var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
-                        if (!hasHandle && !isToolbar) return;
-                    } else if (target && target.closest && target.closest('button')) {
-                        return;
-                    }
+    var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
+    if (handleSelector && !hasHandle && !isToolbar) return;
+    // Si es la barra de tabla y NO se tocó el asa, permitir que el usuario desplace los botones o arrastre el asa
+    if (isToolbar && !hasHandle && target && target.closest && target.closest('button')) {
+        return;
+    }
 
-                    activeDragElement = elem;
-                    dragMovedDistance = 0;
-                    var rect = elem.getBoundingClientRect();
-                    elem.style.setProperty('left', rect.left + 'px', 'important');
-                    elem.style.setProperty('top', rect.top + 'px', 'important');
-                    elem.style.setProperty('bottom', 'auto', 'important');
-                    elem.style.setProperty('transform', 'none', 'important');
+    activeDragElement = elem;
+    dragMovedDistance = 0;
+    var rect = elem.getBoundingClientRect();
+    elem.style.setProperty('left', rect.left + 'px', 'important');
+    elem.style.setProperty('top', rect.top + 'px', 'important');
+    elem.style.setProperty('bottom', 'auto', 'important');
+    elem.style.setProperty('transform', 'none', 'important');
 
-                    startX = clientX;
-                    startY = clientY;
-                    initialLeft = rect.left;
-                    initialTop = rect.top;
-                };
+    startX = clientX;
+    startY = clientY;
+    initialLeft = rect.left;
+    initialTop = rect.top;
+};
 
                 var onMove = function(clientX, clientY, e) {
                     if (!activeDragElement || activeDragElement !== elem) return;
