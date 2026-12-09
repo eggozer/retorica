@@ -1373,7 +1373,7 @@
             }
         }
 
-        /* ETIQUETA: ARRASTRE LIBRE CON MEMORIA DE POSICIÓN */
+       /* ETIQUETA: ARRASTRE LIBRE CON MEMORIA DE POSICIÓN */
         window.RetoricaDragManager = {
             hasManualPosition: hasManualPosition,
             applySaved: applySavedPosition,
@@ -1385,95 +1385,115 @@
                 elem.setAttribute('data-drag-bound', '1');
 
                 var isToolbar = elem.id === 'retorica-table-toolbar';
+                var draggingFromHandle = false;
 
-                var onStart = function(clientX, clientY, target, e) {
-    var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
-    if (handleSelector && !hasHandle && !isToolbar) return;
-    // Si es la barra de tabla y NO se tocó el asa, permitir que el usuario desplace los botones o arrastre el asa
-    if (isToolbar && !hasHandle && target && target.closest && target.closest('button')) {
-        return;
-    }
+                var onStart = function(clientX, clientY, target) {
+                    var hasHandle = handleSelector && target && target.closest
+                        ? target.closest(handleSelector)
+                        : null;
 
-    activeDragElement = elem;
-    dragMovedDistance = 0;
-    var rect = elem.getBoundingClientRect();
-    elem.style.setProperty('left', rect.left + 'px', 'important');
-    elem.style.setProperty('top', rect.top + 'px', 'important');
-    elem.style.setProperty('bottom', 'auto', 'important');
-    elem.style.setProperty('transform', 'none', 'important');
+                    if (isToolbar) {
+                        // Permite arrastrar desde el asa o desde espacios vacíos (no botones)
+                        if (!hasHandle && target && target.closest && target.closest('button')) {
+                            return;
+                        }
+                    } else if (handleSelector && !hasHandle) {
+                        return;
+                    } else if (!handleSelector && target && target.closest && target.closest('button')) {
+                        return;
+                    }
 
-    startX = clientX;
-    startY = clientY;
-    initialLeft = rect.left;
-    initialTop = rect.top;
-};
+                    draggingFromHandle = !!hasHandle;
+                    activeDragElement = elem;
+                    dragMovedDistance = 0;
+
+                    var rect = elem.getBoundingClientRect();
+                    elem.style.setProperty('left', rect.left + 'px', 'important');
+                    elem.style.setProperty('top', rect.top + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
+
+                    startX = clientX;
+                    startY = clientY;
+                    initialLeft = rect.left;
+                    initialTop = rect.top;
+                };
 
                 var onMove = function(clientX, clientY, e) {
-    if (!activeDragElement || activeDragElement !== elem) return;
-    var dx = clientX - startX;
-    var dy = clientY - startY;
-    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
+                    if (!activeDragElement || activeDragElement !== elem) return;
+                    var dx = clientX - startX;
+                    var dy = clientY - startY;
+                    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
 
-    if (isToolbar && dragMovedDistance < 4) {
-        return;
-    }
+                    if (isToolbar && !draggingFromHandle && dragMovedDistance < 6) {
+                        return;
+                    }
 
-    var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
-    var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
-    var newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
-    var newTop = Math.max(8, Math.min(maxY, initialTop + dy));
+                    var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
+                    var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
+                    var newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
+                    var newTop = Math.max(8, Math.min(maxY, initialTop + dy));
 
-    elem.style.setProperty('left', newLeft + 'px', 'important');
-    elem.style.setProperty('top', newTop + 'px', 'important');
-    elem.style.setProperty('bottom', 'auto', 'important');
-    elem.style.setProperty('transform', 'none', 'important');
+                    elem.style.setProperty('left', newLeft + 'px', 'important');
+                    elem.style.setProperty('top', newTop + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
 
-    markManualPosition(elem);
-    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_table_bar_x';
-    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_table_bar_y';
-    try {
-        localStorage.setItem(storageKeyX, String(newLeft));
-        localStorage.setItem(storageKeyY, String(newTop));
-    } catch (err) {}
+                    markManualPosition(elem);
+                    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_table_bar_x';
+                    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_table_bar_y';
+                    try {
+                        localStorage.setItem(storageKeyX, String(newLeft));
+                        localStorage.setItem(storageKeyY, String(newTop));
+                    } catch (err) {}
 
-    if (e && e.preventDefault) e.preventDefault();
-};
+                    if (e && e.cancelable && e.preventDefault) {
+                        e.preventDefault();
+                    }
+                };
 
                 var onEnd = function() {
                     if (activeDragElement === elem) {
                         activeDragElement = null;
+                        draggingFromHandle = false;
                         dragMovedDistance = 0;
                     }
                 };
 
-                elem.addEventListener('pointerdown', function(e) {
-                    onStart(e.clientX, e.clientY, e.target, e);
-                    try { elem.setPointerCapture(e.pointerId); } catch (err) {}
-                });
-                elem.addEventListener('pointermove', function(e) {
-                    onMove(e.clientX, e.clientY, e);
-                });
-                elem.addEventListener('pointerup', function(e) {
-                    onEnd();
-                    try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
-                });
-
                 elem.addEventListener('touchstart', function(e) {
                     if (e.touches && e.touches[0]) {
-                        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, e);
+                        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
                     }
                 }, { passive: true });
+
                 elem.addEventListener('touchmove', function(e) {
                     if (e.touches && e.touches[0]) {
                         onMove(e.touches[0].clientX, e.touches[0].clientY, e);
                     }
                 }, { passive: false });
-                elem.addEventListener('touchend', function() {
-                    onEnd();
-                });
+
+                elem.addEventListener('touchend', onEnd, { passive: true });
+                elem.addEventListener('touchcancel', onEnd, { passive: true });
+
+                // Soporte ratón / escritorio sin interferir con touch
+                elem.addEventListener('mousedown', function(e) {
+                    if (e.button !== 0) return;
+                    onStart(e.clientX, e.clientY, e.target);
+                }, false);
+
+                window.addEventListener('mousemove', function(e) {
+                    if (activeDragElement === elem) {
+                        onMove(e.clientX, e.clientY, e);
+                    }
+                }, false);
+
+                window.addEventListener('mouseup', function() {
+                    if (activeDragElement === elem) {
+                        onEnd();
+                    }
+                }, false);
             }
-        };
-    });
+        }; 
     </script>
 </body>
 </html>
