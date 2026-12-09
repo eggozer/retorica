@@ -654,11 +654,15 @@ badge.addEventListener('click', openMenuFromBadge, false);
                     self._activeTableCell = cell;
                     self._updateTableCursorBadgePos();
                     self._showTableToolbar();
-                } else if (!inToolbar && !inModal && !inColorPanel && !inBadge) {
-                    self._hideTableToolbar();
-                    self._hideTableOptionsModal();
-                    self._updateTableCursorBadgePos();
-                }
+                } else if (!cell && !inToolbar && !inModal && !inColorPanel && !inBadge) {
+    var now = Date.now ? Date.now() : new Date().getTime();
+    if (self._justOpenedFromBadgeAt && (now - self._justOpenedFromBadgeAt < 400)) {
+        return;
+    }
+    self._hideTableToolbar();
+    self._hideTableOptionsModal();
+    self._updateTableCursorBadgePos();
+}
             };
 
             editor.addEventListener('click', onCellSelect, false);
