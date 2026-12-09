@@ -451,26 +451,30 @@ var RetoricaUI = {
             badge.setAttribute('data-bound', '1');
             var lastBadgeFire = 0;
             var openMenuFromBadge = function(e) {
-                var now = Date.now ? Date.now() : new Date().getTime();
-                if (now - lastBadgeFire < 250) return;
-                lastBadgeFire = now;
+    var now = Date.now ? Date.now() : new Date().getTime();
+    if (now - lastBadgeFire < 350) return;
+    lastBadgeFire = now;
+    self._justOpenedFromBadgeAt = now;
 
-                if (e) {
-                    if (e.preventDefault) e.preventDefault();
-                    if (e.stopPropagation) e.stopPropagation();
-                }
-                var cell = self._syncActiveCellFromSelection();
-                if (!cell) {
-                    var editor = document.getElementById('editor-body');
-                    cell = editor ? editor.querySelector('td, th') : null;
-                    if (cell) self._activeTableCell = cell;
-                }
-                if (self._activeTableCell) {
-                    self._showTableToolbar();
-                }
-            };
-            badge.addEventListener('touchend', openMenuFromBadge, false);
-            badge.addEventListener('click', openMenuFromBadge, false);
+    if (e) {
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+    }
+    var cell = self._syncActiveCellFromSelection();
+    if (!cell) {
+        var editor = document.getElementById('editor-body');
+        cell = editor ? editor.querySelector('td, th') : null;
+    }
+    if (cell) {
+        self._activeTableCell = cell;
+        self._showTableToolbar();
+    }
+};
+badge.addEventListener('pointerdown', function(e) {
+    if (e.stopPropagation) e.stopPropagation();
+}, false);
+badge.addEventListener('touchend', openMenuFromBadge, false);
+badge.addEventListener('click', openMenuFromBadge, false);
         }
         this._tableCursorBadgeEl = badge;
         return badge;
