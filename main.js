@@ -1487,8 +1487,13 @@ badge.addEventListener('click', openMenuFromBadge, false);
         var sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
         sidebar.classList.toggle('active');
-        if (sidebar.classList.contains('active') && typeof RetoricaStorage !== 'undefined' && typeof RetoricaStorage.refreshLibrary === 'function') {
-            RetoricaStorage.refreshLibrary();
+        if (sidebar.classList.contains('active')) {
+            this._hideTableToolbar(false);
+            this._hideTableOptionsModal();
+            this._hideColorPalettePanel();
+            if (typeof RetoricaStorage !== 'undefined' && typeof RetoricaStorage.refreshLibrary === 'function') {
+                RetoricaStorage.refreshLibrary();
+            }
         }
     },
 
