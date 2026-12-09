@@ -419,7 +419,7 @@ var RetoricaUI = {
             isManual = window.RetoricaDragManager.hasManualPosition(elem);
         }
 
-        if (elem.id === 'retorica-table-toolbar' && isManual) {
+        if (isManual) {
             if (typeof window.RetoricaDragManager !== 'undefined' && window.RetoricaDragManager.applySaved) {
                 window.RetoricaDragManager.applySaved(elem);
             }
