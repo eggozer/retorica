@@ -1409,35 +1409,35 @@
 };
 
                 var onMove = function(clientX, clientY, e) {
-                    if (!activeDragElement || activeDragElement !== elem) return;
-                    var dx = clientX - startX;
-                    var dy = clientY - startY;
-                    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
+    if (!activeDragElement || activeDragElement !== elem) return;
+    var dx = clientX - startX;
+    var dy = clientY - startY;
+    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
 
-                    if (isToolbar && dragMovedDistance < 6) {
-                        return;
-                    }
+    if (isToolbar && dragMovedDistance < 4) {
+        return;
+    }
 
-                    var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
-                    var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
-                    var newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
-                    var newTop = Math.max(8, Math.min(maxY, initialTop + dy));
+    var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
+    var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
+    var newLeft = Math.max(8, Math.min(maxX, initialLeft + dx));
+    var newTop = Math.max(8, Math.min(maxY, initialTop + dy));
 
-                    elem.style.setProperty('left', newLeft + 'px', 'important');
-                    elem.style.setProperty('top', newTop + 'px', 'important');
-                    elem.style.setProperty('bottom', 'auto', 'important');
-                    elem.style.setProperty('transform', 'none', 'important');
+    elem.style.setProperty('left', newLeft + 'px', 'important');
+    elem.style.setProperty('top', newTop + 'px', 'important');
+    elem.style.setProperty('bottom', 'auto', 'important');
+    elem.style.setProperty('transform', 'none', 'important');
 
-                    markManualPosition(elem);
-                    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
-                    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
-                    try {
-                        localStorage.setItem(storageKeyX, String(newLeft));
-                        localStorage.setItem(storageKeyY, String(newTop));
-                    } catch (err) {}
+    markManualPosition(elem);
+    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_table_bar_x';
+    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_table_bar_y';
+    try {
+        localStorage.setItem(storageKeyX, String(newLeft));
+        localStorage.setItem(storageKeyY, String(newTop));
+    } catch (err) {}
 
-                    if (e && e.preventDefault) e.preventDefault();
-                };
+    if (e && e.preventDefault) e.preventDefault();
+};
 
                 var onEnd = function() {
                     if (activeDragElement === elem) {
