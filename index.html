@@ -1385,25 +1385,35 @@
                 elem.setAttribute('data-drag-bound', '1');
 
                 var isToolbar = elem.id === 'retorica-table-toolbar';
-                var draggingFromHandle = false;
+                var dragStartScrollLeft = 0;
 
                 var onStart = function(clientX, clientY, target) {
-                    var hasHandle = handleSelector && target && target.closest
-                        ? target.closest(handleSelector)
-                        : null;
+                    var onHandle = handleSelector && target && target.closest
+                        ? !!target.closest(handleSelector)
+                        : false;
+                    var onButton = target && target.closest
+                        ? !!target.closest('button')
+                        : false;
 
-                    if (isToolbar) {
-                        // Permite arrastrar desde el asa o desde espacios vacíos (no botones)
-                        if (!hasHandle && target && target.closest && target.closest('button')) {
-                            return;
-                        }
-                    } else if (handleSelector && !hasHandle) {
-                        return;
-                    } else if (!handleSelector && target && target.closest && target.closest('button')) {
+                    // En la barra de tabla: si toca el asa o cualquier zona que no sea un botón, arrastra la barra
+                    if (isToolbar && onButton && !onHandle) {
+                        draggingFromHandle = false;
+                        activeDragElement = elem;
+                        dragMovedDistance = 0;
+                        startX = clientX;
+                        startY = clientY;
+                        dragStartScrollLeft = elem.scrollLeft || 0;
+                        var rBtn = elem.getBoundingClientRect();
+                        initialLeft = rBtn.left;
+                        initialTop = rBtn.top;
                         return;
                     }
 
-                    draggingFromHandle = !!hasHandle;
+                    if (!isToolbar && handleSelector && !onHandle) {
+                        return;
+                    }
+
+                    draggingFromHandle = true;
                     activeDragElement = elem;
                     dragMovedDistance = 0;
 
@@ -1415,6 +1425,7 @@
 
                     startX = clientX;
                     startY = clientY;
+                    dragStartScrollLeft = elem.scrollLeft || 0;
                     initialLeft = rect.left;
                     initialTop = rect.top;
                 };
@@ -1425,8 +1436,17 @@
                     var dy = clientY - startY;
                     dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
 
-                    if (isToolbar && !draggingFromHandle && dragMovedDistance < 6) {
-                        return;
+                    // Si empezó sobre un botón, solo mueve la barra si el desplazamiento es vertical
+                    if (isToolbar && !draggingFromHandle) {
+                        if (Math.abs(dy) > Math.abs(dx) + 8 && Math.abs(dy) > 8) {
+                            draggingFromHandle = true;
+                            elem.scrollLeft = dragStartScrollLeft;
+                            var rNow = elem.getBoundingClientRect();
+                            initialLeft = rNow.left;
+                            initialTop = rNow.top;
+                        } else {
+                            return;
+                        }
                     }
 
                     var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
