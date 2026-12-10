@@ -482,13 +482,13 @@ badge.addEventListener('click', openMenuFromBadge, false);
 
     _updateTableCursorBadgePos: function() {
         var badge = this._ensureTableCursorBadge();
-        var cell = this._syncActiveCellFromSelection();
-        var editor = document.getElementById('editor-body');
-        if (!cell || !editor || !editor.contains(cell)) {
+        var sidebar = document.getElementById('sidebar');
+        if (sidebar && sidebar.classList.contains('active')) {
             badge.className = '';
             badge.style.setProperty('display', 'none', 'important');
             return;
         }
+        var cell = this._syncActiveCellFromSelection();
 
         var rect = cell.getBoundingClientRect();
         if (rect.width <= 0 && rect.height <= 0) {
