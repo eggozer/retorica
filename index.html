@@ -1298,7 +1298,7 @@
             if (btn) {
                 btn.style.animation = 'none';
                 void btn.offsetHeight;
-                btn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
+                btn.style.animation = 'flash-yellow-burst 1.9s ease-in-out 1';
 
                 var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
                 if (iconElem) {
@@ -1315,7 +1315,7 @@
                     if (btn.style.animationName === 'flash-yellow-burst') {
                         btn.style.animation = '';
                     }
-                }, 850);
+                }, 1900);
             }
         });
 
