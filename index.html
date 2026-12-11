@@ -1386,28 +1386,12 @@
 
                 var isToolbar = elem.id === 'retorica-table-toolbar';
                 var dragStartScrollLeft = 0;
+                var gestureMode = null; // 'scroll-x' | 'drag-bar' | null
 
                 var onStart = function(clientX, clientY, target) {
                     var onHandle = handleSelector && target && target.closest
                         ? !!target.closest(handleSelector)
                         : false;
-                    var onButton = target && target.closest
-                        ? !!target.closest('button')
-                        : false;
-
-                    // En la barra de tabla: si toca el asa o cualquier zona que no sea un botón, arrastra la barra
-                    if (isToolbar && onButton && !onHandle) {
-                        draggingFromHandle = false;
-                        activeDragElement = elem;
-                        dragMovedDistance = 0;
-                        startX = clientX;
-                        startY = clientY;
-                        dragStartScrollLeft = elem.scrollLeft || 0;
-                        var rBtn = elem.getBoundingClientRect();
-                        initialLeft = rBtn.left;
-                        initialTop = rBtn.top;
-                        return;
-                    }
 
                     if (!isToolbar && handleSelector && !onHandle) {
                         return;
@@ -1416,13 +1400,9 @@
                     draggingFromHandle = true;
                     activeDragElement = elem;
                     dragMovedDistance = 0;
+                    gestureMode = onHandle ? 'drag-bar' : null;
 
                     var rect = elem.getBoundingClientRect();
-                    elem.style.setProperty('left', rect.left + 'px', 'important');
-                    elem.style.setProperty('top', rect.top + 'px', 'important');
-                    elem.style.setProperty('bottom', 'auto', 'important');
-                    elem.style.setProperty('transform', 'none', 'important');
-
                     startX = clientX;
                     startY = clientY;
                     dragStartScrollLeft = elem.scrollLeft || 0;
@@ -1436,18 +1416,25 @@
                     var dy = clientY - startY;
                     dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
 
-                    // Si empezó sobre un botón, solo mueve la barra si el desplazamiento es vertical
-                    if (isToolbar && !draggingFromHandle) {
-                        if (Math.abs(dy) > Math.abs(dx) + 8 && Math.abs(dy) > 8) {
-                            draggingFromHandle = true;
+                    if (isToolbar && gestureMode === null) {
+                        if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) {
+                            gestureMode = 'drag-bar';
                             elem.scrollLeft = dragStartScrollLeft;
-                            var rNow = elem.getBoundingClientRect();
-                            initialLeft = rNow.left;
-                            initialTop = rNow.top;
+                        } else if (Math.abs(dx) > 7) {
+                            gestureMode = 'scroll-x';
+                            return;
                         } else {
                             return;
                         }
                     }
+
+                    if (isToolbar && gestureMode === 'scroll-x') {
+                        return;
+                    }
+
+                    elem.style.setProperty('left', initialLeft + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
 
                     var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
                     var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
@@ -1456,8 +1443,6 @@
 
                     elem.style.setProperty('left', newLeft + 'px', 'important');
                     elem.style.setProperty('top', newTop + 'px', 'important');
-                    elem.style.setProperty('bottom', 'auto', 'important');
-                    elem.style.setProperty('transform', 'none', 'important');
 
                     markManualPosition(elem);
                     var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_table_bar_x';
