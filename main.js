@@ -483,12 +483,18 @@ badge.addEventListener('click', openMenuFromBadge, false);
     _updateTableCursorBadgePos: function() {
         var badge = this._ensureTableCursorBadge();
         var sidebar = document.getElementById('sidebar');
+        var editor = document.getElementById('editor-body');
         if (sidebar && sidebar.classList.contains('active')) {
             badge.className = '';
             badge.style.setProperty('display', 'none', 'important');
             return;
         }
         var cell = this._syncActiveCellFromSelection();
+        if (!cell || !editor || !editor.contains(cell)) {
+            badge.className = '';
+            badge.style.setProperty('display', 'none', 'important');
+            return;
+        }
 
         var rect = cell.getBoundingClientRect();
         if (rect.width <= 0 && rect.height <= 0) {
