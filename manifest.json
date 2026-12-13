@@ -1,26 +1,25 @@
 {
+  "name": "Retórica",
   "short_name": "Retórica",
-  "name": "Retórica - Sistema Modular Profesional",
-  "description": "Entorno avanzado de scriptwriting, dictado asistido y control de audio.",
+  "description": "Editor de texto inteligente y estudio de guiones con voz, tablas y exportación.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#d50000",
   "icons": [
     {
-      "src": "https://eggozer.github.io/retorica/icon-192.png",
-      "type": "image/png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "https://eggozer.github.io/retorica/icon-512.png",
-      "type": "image/png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
-  ],
-  "start_url": "./index.html?v=2026_GOD_MODE",
-  "background_color": "#0f111a",
-  "theme_color": "#00ffcc",
-  "display": "standalone",
-  "orientation": "portrait",
-  "lang": "es-MX",
-  "dir": "ltr"
+  ]
 }
