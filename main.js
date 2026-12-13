@@ -693,6 +693,7 @@ var RetoricaUI = {
 
     _hideTableToolbar: function(clearActiveCell) {
         if (this._tableToolbarEl) {
+            this._tableToolbarEl.scrollLeft = 0;
             this._tableToolbarEl.className = this._tableToolbarEl.className.replace(/\s*is-visible\b/g, '');
             this._tableToolbarEl.style.setProperty('display', 'none', 'important');
         }
@@ -701,7 +702,6 @@ var RetoricaUI = {
         }
         this._updateTableCursorBadgePos();
     },
-
     _removeTableElement: function(table) {
         if (!table) return;
         var editor = document.getElementById('editor-body');
