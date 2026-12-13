@@ -1,56 +1,83 @@
-// --- RETÓRICA AUTO-CLEANING SERVICE WORKER (sw.js) ---
-const CACHE_NAME = 'retorica-godmode-cache-v2026';
-const ASSETS = [
+var CACHE_NAME = 'retorica-cache-v1.0.1';
+var ASSETS = [
   './',
   './index.html',
   './main.js',
   './storage.js',
-  './idiomas.js',
-  './audio.js',
   './auth.js',
+  './audio.js',
+  './idiomas.js',
   './manifest.json',
-  './icon-192.png'
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-// ==========================================
-// SECCIÓN 1: INSTALACIÓN Y CACHÉ DE RECURSOS
-// ==========================================
-self.addEventListener('install', (event) => {
+self.addEventListener('install', function(event) {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
-    }).then(() => {
-      return self.skipWaiting();
+    caches.open(CACHE_NAME).then(function(cache) {
+      return cache.addAll(ASSETS).catch(function(err) {
+        console.warn('SW cache.addAll parcial:', err);
+      });
     })
   );
+  self.skipWaiting();
 });
 
-// ==========================================
-// SECCIÓN 2: ACTIVACIÓN Y LIMPIEZA DE CACHÉS ANTIGUAS
-// ==========================================
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
+    caches.keys().then(function(keys) {
       return Promise.all(
-        cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
-            return caches.delete(cache);
+        keys.map(function(key) {
+          if (key !== CACHE_NAME) {
+            return caches.delete(key);
           }
+          return Promise.resolve();
         })
       );
-    }).then(() => {
-      return self.clients.claim();
     })
   );
+  if (self.clients && self.clients.claim) {
+    self.clients.claim();
+  }
 });
 
-// ==========================================
-// SECCIÓN 3: INTERCEPTACIÓN DE RED (FETCH)
-// ==========================================
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', function(event) {
+  if (!event.request || event.request.method !== 'GET') {
+    return;
+  }
+
+  var urlStr = event.request.url || '';
+  if (urlStr.indexOf('http') !== 0) {
+    return;
+  }
+
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
+    caches.match(event.request).then(function(cachedResponse) {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      return fetch(event.request).then(function(networkResponse) {
+        if (
+          networkResponse &&
+          networkResponse.status === 200 &&
+          networkResponse.type === 'basic'
+        ) {
+          var responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then(function(cache) {
+            cache.put(event.request, responseToCache);
+          });
+        }
+        return networkResponse;
+      }).catch(function() {
+        if (event.request.mode === 'navigate') {
+          return caches.match('./index.html');
+        }
+        return new Response('', {
+          status: 503,
+          statusText: 'Offline'
+        });
+      });
     })
   );
 });
