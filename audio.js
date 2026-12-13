@@ -726,7 +726,9 @@ var RetoricaAudio = {
         var btnDelete = createBtn3D('🗑️', 'BORRAR', function() {
             if (confirm("¿Deseas eliminar este archivo de audio?")) {
                 try { URL.revokeObjectURL(audioUrl); } catch (e) {}
-                container.remove();
+                if (container && container.parentNode) {
+                    container.parentNode.removeChild(container);
+                }
                 if (typeof RetoricaUI !== 'undefined') {
                     RetoricaUI.updateCounters();
                     RetoricaUI.triggerAutoSave();
