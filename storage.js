@@ -228,61 +228,105 @@ var RetoricaStorage = {
     // ==========================================
     // SECCIÓN 4: ELIMINACIÓN SEGURA Y SISTEMA DE "DESHACER" / "CONTINUAR"
     // ==========================================
-    pendingDeletion: null,
+    pendingDeletions: [],
+
+    _withStore: function(mode, fn, onError) {
+        var self = this;
+        this.initDB(function() {
+            if (!self.dbInstance) {
+                if (typeof RetoricaUI !== 'undefined') {
+                    RetoricaUI.notify("Almacenamiento local no disponible");
+                }
+                if (onError) onError();
+                return;
+            }
+            try {
+                var tx = self.dbInstance.transaction(['documents'], mode);
+                var store = tx.objectStore('documents');
+                fn(tx, store);
+            } catch (err) {
+                console.error("Error en transacción IndexedDB:", err);
+                self.dbInstance = null;
+                if (onError) onError(err);
+            }
+        });
+    },
 
     deleteDoc: function(id, event) {
-        if (event) event.stopPropagation();
+        if (event && event.stopPropagation) event.stopPropagation();
         var self = this;
 
         this.getDocById(id, function(doc) {
             if (!doc) return;
 
-            self.pendingDeletion = {
+            var entry = {
+                id: id,
                 doc: doc,
                 timer: setTimeout(function() {
                     self.finalizeDelete(id);
                 }, 10000)
             };
 
-            var transaction = self.dbInstance.transaction(['documents'], 'readwrite');
-            var store = transaction.objectStore('documents');
-            store.delete(id);
+            // Reemplazar si ya existía una entrada pendiente para el mismo id
+            self.pendingDeletions = self.pendingDeletions.filter(function(item) {
+                if (item.id === id && item.timer) clearTimeout(item.timer);
+                return item.id !== id;
+            });
+            self.pendingDeletions.push(entry);
 
-            transaction.oncomplete = function() {
-                if (self.currentDocId === id) {
-                    self.createNewDoc();
-                }
-                self.refreshLibrary();
-                self.showUndoToast();
-            };
+            self._withStore('readwrite', function(transaction, store) {
+                store.delete(id);
+                transaction.oncomplete = function() {
+                    if (self.currentDocId === id) {
+                        self.createNewDoc();
+                    }
+                    self.refreshLibrary();
+                    self.showUndoToast();
+                };
+            });
         });
     },
 
     undoDelete: function() {
-        if (!this.pendingDeletion) return;
+        if (!this.pendingDeletions || this.pendingDeletions.length === 0) return;
 
-        clearTimeout(this.pendingDeletion.timer);
-        var restoredDoc = this.pendingDeletion.doc;
+        var lastEntry = this.pendingDeletions.pop();
+        if (lastEntry && lastEntry.timer) {
+            clearTimeout(lastEntry.timer);
+        }
+        var restoredDoc = lastEntry ? lastEntry.doc : null;
+        if (!restoredDoc) return;
+
         var self = this;
-
-        var transaction = this.dbInstance.transaction(['documents'], 'readwrite');
-        var store = transaction.objectStore('documents');
-        store.put(restoredDoc);
-
-        transaction.oncomplete = function() {
-            self.pendingDeletion = null;
-            self.removeUndoToast();
-            self.loadDoc(restoredDoc.id);
-            self.refreshLibrary();
-            if (typeof RetoricaUI !== 'undefined') {
-                RetoricaUI.notify("Documento restaurado ✓");
-            }
-        };
+        self._withStore('readwrite', function(transaction, store) {
+            store.put(restoredDoc);
+            transaction.oncomplete = function() {
+                if (self.pendingDeletions.length === 0) {
+                    self.removeUndoToast();
+                }
+                self.loadDoc(restoredDoc.id);
+                self.refreshLibrary();
+                if (typeof RetoricaUI !== 'undefined') {
+                    RetoricaUI.notify("Documento restaurado ✓");
+                }
+            };
+        });
     },
 
     finalizeDelete: function(id) {
-        this.pendingDeletion = null;
-        this.removeUndoToast();
+        if (id && this.pendingDeletions && this.pendingDeletions.length > 0) {
+            this.pendingDeletions = this.pendingDeletions.filter(function(item) {
+                if (item.id === id && item.timer) clearTimeout(item.timer);
+                return item.id !== id;
+            });
+        } else if (!id && this.pendingDeletions && this.pendingDeletions.length > 0) {
+            var oldest = this.pendingDeletions.shift();
+            if (oldest && oldest.timer) clearTimeout(oldest.timer);
+        }
+
+        if (!this.pendingDeletions || this.pendingDeletions.length === 0) {
+            this.removeUndoToast();
+        }
     },
 
     showUndoToast: function() {
@@ -290,11 +334,11 @@ var RetoricaStorage = {
         var toast = document.createElement('div');
         toast.id = 'undo-toast-banner';
         toast.className = 'undo-toast-banner';
-        
+
         var svgUndo = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>';
         var svgPlay = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
-       
-        toast.innerHTML = 
+
+        toast.innerHTML =
             '<span>Documento eliminado</span>' +
             '<div class="btn-wrapper-3d">' +
                 '<button type="button" class="btn-round-3d undo-standby" onclick="RetoricaStorage.triggerUndoPress(this)" title="Deshacer borrado" aria-label="Deshacer borrado">' +
@@ -308,10 +352,9 @@ var RetoricaStorage = {
                 '</button>' +
                 '<div class="btn-label-3d"><span class="scroll-txt-fast">Continuar</span></div>' +
             '</div>';
-            
+
         document.body.appendChild(toast);
 
-        // Aplicar la misma posición guardada del submenú anterior
         if (typeof window.RetoricaDragManager !== 'undefined') {
             window.RetoricaDragManager.initElement(toast);
         } else {
@@ -329,9 +372,9 @@ var RetoricaStorage = {
         if (!btnElem) return;
         btnElem.classList.remove('undo-standby');
         btnElem.style.animation = 'none';
-        btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2 !important';
-        
+        void btnElem.offsetHeight;
+        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
+
         setTimeout(function() {
             RetoricaStorage.undoDelete();
         }, 300);
@@ -341,17 +384,12 @@ var RetoricaStorage = {
         if (!btnElem) return;
         btnElem.classList.remove('undo-standby');
         btnElem.style.animation = 'none';
-        btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2 !important';
+        void btnElem.offsetHeight;
+        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
 
         var self = this;
         setTimeout(function() {
-            if (self.pendingDeletion) {
-                clearTimeout(self.pendingDeletion.timer);
-                self.finalizeDelete(self.pendingDeletion.doc.id);
-            } else {
-                self.removeUndoToast();
-            }
+            self.finalizeDelete();
             if (typeof RetoricaUI !== 'undefined') {
                 RetoricaUI.notify("Borrado confirmado ✓");
             }
