@@ -1370,6 +1370,7 @@
                     }
 
                     activeDragElement = elem;
+                    draggingFromHandle = true;
                     var rect = elem.getBoundingClientRect();
                     elem.style.setProperty('left', rect.left + 'px', 'important');
                     elem.style.setProperty('top', rect.top + 'px', 'important');
