@@ -1360,7 +1360,7 @@
 
                 if (elem.getAttribute('data-drag-bound') === '1') return;
                 elem.setAttribute('data-drag-bound', '1');
-
+                var draggingFromHandle = false;
                 var onStart = function(clientX, clientY, target, e) {
                     if (handleSelector) {
                         var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
