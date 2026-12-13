@@ -157,6 +157,31 @@ var RetoricaAuth = {
 // SECCIÓN 3: MOTOR CRIPTOGRÁFICO E2EE
 // ==========================================
 // --- RETÓRICA E2EE CRYPTO ENGINE (Web Crypto API) ---
+hasWebCrypto: function() {
+        return !!(
+            typeof window !== 'undefined' &&
+            window.crypto &&
+            window.crypto.subtle &&
+            typeof TextEncoder !== 'undefined' &&
+            typeof TextDecoder !== 'undefined'
+        );
+    },
+
+    _utf8ToBase64: function(str) {
+        try {
+            return btoa(unescape(encodeURIComponent(str)));
+        } catch (e) {
+            return btoa(String(str || ''));
+        }
+    },
+
+    _base64ToUtf8: function(b64) {
+        try {
+            return decodeURIComponent(escape(atob(b64)));
+        } catch (e) {
+            return atob(String(b64 || ''));
+        }
+    },
 var RetoricaCrypto = {
     // Genera una clave AES-GCM derivada del UID del usuario
     getKey: async function(rawUid) {
