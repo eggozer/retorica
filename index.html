@@ -695,7 +695,7 @@
         .retorica-table-toolbar {
             display: none;
             position: fixed;
-            bottom: 44px;
+            bottom: 52px;
             left: 50%;
             transform: translateX(-50%);
             z-index: 4200 !important;
@@ -711,7 +711,6 @@
             white-space: nowrap;
             -webkit-overflow-scrolling: touch;
             user-select: none;
-            touch-action: pan-x;
         }
 
         .retorica-table-toolbar.is-visible {
@@ -1298,7 +1297,7 @@
             if (btn) {
                 btn.style.animation = 'none';
                 void btn.offsetHeight;
-                btn.style.animation = 'flash-yellow-burst 1.9s ease-in-out 1';
+                btn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
 
                 var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
                 if (iconElem) {
@@ -1315,44 +1314,18 @@
                     if (btn.style.animationName === 'flash-yellow-burst') {
                         btn.style.animation = '';
                     }
-                }, 1900);
+                }, 850);
             }
         });
 
-        /* ETIQUETA: ESTADO DE POSICIONAMIENTO Y TECLADO DEL MENÚ */
         var activeDragElement = null;
-        var dragMovedDistance = 0;
         var startX = 0;
         var startY = 0;
         var initialLeft = 0;
         var initialTop = 0;
 
-        function hasManualPosition(elem) {
-            if (!elem) return false;
-            var manualKey = elem.getAttribute('data-manual-key');
-            if (manualKey) {
-                try {
-                    return localStorage.getItem(manualKey) === '1';
-                } catch (err) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        function markManualPosition(elem) {
-            if (!elem) return;
-            var manualKey = elem.getAttribute('data-manual-key');
-            if (manualKey) {
-                try {
-                    localStorage.setItem(manualKey, '1');
-                } catch (err) {}
-            }
-        }
-
         function applySavedPosition(elem) {
             if (!elem) return;
-            if (!hasManualPosition(elem)) return;
             var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
             var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
             var savedX = localStorage.getItem(storageKeyX);
@@ -1373,9 +1346,7 @@
             }
         }
 
-       /* ETIQUETA: ARRASTRE LIBRE CON MEMORIA DE POSICIÓN */
         window.RetoricaDragManager = {
-            hasManualPosition: hasManualPosition,
             applySaved: applySavedPosition,
             initElement: function(elem, handleSelector) {
                 if (!elem) return;
@@ -1384,57 +1355,33 @@
                 if (elem.getAttribute('data-drag-bound') === '1') return;
                 elem.setAttribute('data-drag-bound', '1');
 
-                var isToolbar = elem.id === 'retorica-table-toolbar';
-                var dragStartScrollLeft = 0;
-                var gestureMode = null; // 'scroll-x' | 'drag-bar' | null
-
-                var onStart = function(clientX, clientY, target) {
-                    var onHandle = handleSelector && target && target.closest
-                        ? !!target.closest(handleSelector)
-                        : false;
-
-                    if (!isToolbar && handleSelector && !onHandle) {
+                var onStart = function(clientX, clientY, target, e) {
+                    if (handleSelector) {
+                        var hasHandle = target && target.closest ? target.closest(handleSelector) : null;
+                        if (!hasHandle) return;
+                    } else if (target && target.closest && target.closest('button')) {
                         return;
                     }
 
-                    draggingFromHandle = true;
                     activeDragElement = elem;
-                    dragMovedDistance = 0;
-                    gestureMode = onHandle ? 'drag-bar' : null;
-
                     var rect = elem.getBoundingClientRect();
+                    elem.style.setProperty('left', rect.left + 'px', 'important');
+                    elem.style.setProperty('top', rect.top + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
+
                     startX = clientX;
                     startY = clientY;
-                    dragStartScrollLeft = elem.scrollLeft || 0;
                     initialLeft = rect.left;
                     initialTop = rect.top;
+
+                    if (e && e.preventDefault) e.preventDefault();
                 };
 
                 var onMove = function(clientX, clientY, e) {
                     if (!activeDragElement || activeDragElement !== elem) return;
                     var dx = clientX - startX;
                     var dy = clientY - startY;
-                    dragMovedDistance = Math.max(dragMovedDistance, Math.abs(dx) + Math.abs(dy));
-
-                    if (isToolbar && gestureMode === null) {
-                        if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) {
-                            gestureMode = 'drag-bar';
-                            elem.scrollLeft = dragStartScrollLeft;
-                        } else if (Math.abs(dx) > 7) {
-                            gestureMode = 'scroll-x';
-                            return;
-                        } else {
-                            return;
-                        }
-                    }
-
-                    if (isToolbar && gestureMode === 'scroll-x') {
-                        return;
-                    }
-
-                    elem.style.setProperty('left', initialLeft + 'px', 'important');
-                    elem.style.setProperty('bottom', 'auto', 'important');
-                    elem.style.setProperty('transform', 'none', 'important');
 
                     var maxX = Math.max(8, window.innerWidth - elem.offsetWidth - 8);
                     var maxY = Math.max(8, window.innerHeight - elem.offsetHeight - 8);
@@ -1443,62 +1390,53 @@
 
                     elem.style.setProperty('left', newLeft + 'px', 'important');
                     elem.style.setProperty('top', newTop + 'px', 'important');
+                    elem.style.setProperty('bottom', 'auto', 'important');
+                    elem.style.setProperty('transform', 'none', 'important');
 
-                    markManualPosition(elem);
-                    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_table_bar_x';
-                    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_table_bar_y';
+                    var storageKeyX = elem.getAttribute('data-pos-key-x') || 'retorica_menu_pos_x';
+                    var storageKeyY = elem.getAttribute('data-pos-key-y') || 'retorica_menu_pos_y';
                     try {
                         localStorage.setItem(storageKeyX, String(newLeft));
                         localStorage.setItem(storageKeyY, String(newTop));
                     } catch (err) {}
 
-                    if (e && e.cancelable && e.preventDefault) {
-                        e.preventDefault();
-                    }
+                    if (e && e.preventDefault) e.preventDefault();
                 };
 
                 var onEnd = function() {
                     if (activeDragElement === elem) {
                         activeDragElement = null;
-                        draggingFromHandle = false;
-                        dragMovedDistance = 0;
                     }
                 };
 
+                elem.addEventListener('pointerdown', function(e) {
+                    onStart(e.clientX, e.clientY, e.target, e);
+                    try { elem.setPointerCapture(e.pointerId); } catch (err) {}
+                });
+                elem.addEventListener('pointermove', function(e) {
+                    onMove(e.clientX, e.clientY, e);
+                });
+                elem.addEventListener('pointerup', function(e) {
+                    onEnd();
+                    try { elem.releasePointerCapture(e.pointerId); } catch (err) {}
+                });
+
                 elem.addEventListener('touchstart', function(e) {
                     if (e.touches && e.touches[0]) {
-                        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+                        onStart(e.touches[0].clientX, e.touches[0].clientY, e.target, e);
                     }
-                }, { passive: true });
-
+                }, { passive: false });
                 elem.addEventListener('touchmove', function(e) {
                     if (e.touches && e.touches[0]) {
                         onMove(e.touches[0].clientX, e.touches[0].clientY, e);
                     }
                 }, { passive: false });
-
-                elem.addEventListener('touchend', onEnd, { passive: true });
-                elem.addEventListener('touchcancel', onEnd, { passive: true });
-
-                // Soporte ratón / escritorio sin interferir con touch
-                elem.addEventListener('mousedown', function(e) {
-                    if (e.button !== 0) return;
-                    onStart(e.clientX, e.clientY, e.target);
-                }, false);
-
-                window.addEventListener('mousemove', function(e) {
-                    if (activeDragElement === elem) {
-                        onMove(e.clientX, e.clientY, e);
-                    }
-                }, false);
-
-                window.addEventListener('mouseup', function() {
-                    if (activeDragElement === elem) {
-                        onEnd();
-                    }
-                }, false);
+                elem.addEventListener('touchend', function() {
+                    onEnd();
+                });
             }
-        }; 
+        };
+    });
     </script>
 </body>
 </html>
