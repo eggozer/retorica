@@ -1535,10 +1535,17 @@ var RetoricaUI = {
         };
         
         html2pdf().from(pdfContainer).set(opt).save().then(function() {
-            document.body.removeChild(pdfContainer);
+            if (pdfContainer && pdfContainer.parentNode) {
+                pdfContainer.parentNode.removeChild(pdfContainer);
+            }
             RetoricaUI.notify("PDF descargado con éxito ✓");
+        }).catch(function(err) {
+            console.warn("Error al exportar PDF:", err);
+            if (pdfContainer && pdfContainer.parentNode) {
+                pdfContainer.parentNode.removeChild(pdfContainer);
+            }
+            RetoricaUI.notify("No se pudo generar el PDF en este dispositivo.");
         });
-    },
 
     expPDFEditable: function() {
         if (typeof html2pdf === 'undefined') {
