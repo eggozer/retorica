@@ -1286,18 +1286,41 @@
     <script>
     document.addEventListener('DOMContentLoaded', function() {
         document.addEventListener('pointerdown', function(e) {
-            var langBtn = e.target.closest ? e.target.closest('#accordion-languages .btn-round-3d') : null;
-            if (langBtn) {
-                langBtn.style.animation = 'none';
-                void langBtn.offsetHeight;
-                langBtn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
-                setTimeout(function() {
-                    if (langBtn.style.animationName === 'flash-yellow-burst') {
-                        langBtn.style.animation = '';
+                var targetNode = e && e.target ? e.target : null;
+                var langBtn = null;
+                if (targetNode) {
+                    if (targetNode.closest) {
+                        langBtn = targetNode.closest('#accordion-languages .btn-round-3d');
+                    } else if (typeof retoricaClosest === 'function') {
+                        langBtn = retoricaClosest(targetNode, '#accordion-languages .btn-round-3d');
                     }
-                }, 850);
-                return;
-            }
+                }
+                if (langBtn) {
+                    langBtn.style.animation = 'none';
+                    void langBtn.offsetHeight;
+                    langBtn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
+                    setTimeout(function() {
+                        if (langBtn.style.animationName === 'flash-yellow-burst') {
+                            langBtn.style.animation = '';
+                        }
+                    }, 850);
+                    return;
+                }
+
+                if (targetNode) {
+                    var insideTableUI = typeof retoricaClosest === 'function'
+                        ? retoricaClosest(targetNode, '#retorica-table-toolbar,#retorica-table-cursor-badge,#retorica-table-options-modal,#retorica-color-palette-panel')
+                        : null;
+                    if (!insideTableUI) {
+                        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableToolbar === 'function') {
+                            RetoricaUI._hideTableToolbar(false);
+                        }
+                        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableOptionsModal === 'function') {
+                            RetoricaUI._hideTableOptionsModal();
+                        }
+                    }
+                }
+            }, false);
 
             var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
             if (btn) {
