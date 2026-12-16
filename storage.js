@@ -11,6 +11,50 @@ var RetoricaStorage = {
         });
     },
 
+    _hasClass: function(el, cls) {
+        if (!el || !cls) return false;
+        if (el.classList && el.classList.contains) return el.classList.contains(cls);
+        return (' ' + (el.className || '') + ' ').indexOf(' ' + cls + ' ') !== -1;
+    },
+
+    _addClass: function(el, cls) {
+        if (!el || !cls) return;
+        if (el.classList && el.classList.add) {
+            el.classList.add(cls);
+            return;
+        }
+        if (!this._hasClass(el, cls)) {
+            el.className = ((el.className || '') + ' ' + cls).replace(/^\s+|\s+$/g, '');
+        }
+    },
+
+    _removeClass: function(el, cls) {
+        if (!el || !cls) return;
+        if (el.classList && el.classList.remove) {
+            el.classList.remove(cls);
+            return;
+        }
+        var parts = (el.className || '').split(/\s+/);
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i] && parts[i] !== cls) out.push(parts[i]);
+        }
+        el.className = out.join(' ');
+    },
+
+    _isDescendantOfClass: function(target, cls) {
+        var curr = target;
+        while (curr && curr.nodeType !== 1) {
+            curr = curr.parentNode;
+        }
+        while (curr && curr.nodeType === 1) {
+            if (this._hasClass(curr, cls)) return true;
+            if (curr.tagName === 'BODY' || curr.tagName === 'HTML') break;
+            curr = curr.parentNode;
+        }
+        return false;
+    },
+
     // ==========================================
     // SECCIÓN 1: INICIALIZACIÓN DE INDEXEDDB Y PERSISTENCIA
     // ==========================================
@@ -70,7 +114,7 @@ var RetoricaStorage = {
             }
 
             var nowStr = new Date().toISOString();
-            
+
             self.getDocById(self.currentDocId, function(existingDoc) {
                 var createdAt = existingDoc ? (existingDoc.createdAt || nowStr) : nowStr;
 
@@ -142,11 +186,11 @@ var RetoricaStorage = {
     // SECCIÓN 3: CONSULTA, CARGA Y GESTIÓN DE LIENZOS
     // ==========================================
     getDocById: function(id, callback) {
-        if (!this.dbInstance) { 
+        if (!this.dbInstance) {
             this.initDB(function() {
                 RetoricaStorage.getDocById(id, callback);
             });
-            return; 
+            return;
         }
         var transaction = this.dbInstance.transaction(['documents'], 'readonly');
         var store = transaction.objectStore('documents');
@@ -216,7 +260,7 @@ var RetoricaStorage = {
                 if (typeof RetoricaUI !== 'undefined') {
                     RetoricaUI.updateCounters();
                     RetoricaUI.notify("Documento cargado ✓");
-                    
+
                     if (typeof RetoricaUI.closeSidebar === 'function') {
                         RetoricaUI.closeSidebar();
                     }
@@ -267,7 +311,6 @@ var RetoricaStorage = {
                 }, 10000)
             };
 
-            // Reemplazar si ya existía una entrada pendiente para el mismo id
             self.pendingDeletions = self.pendingDeletions.filter(function(item) {
                 if (item.id === id && item.timer) clearTimeout(item.timer);
                 return item.id !== id;
@@ -370,7 +413,7 @@ var RetoricaStorage = {
 
     triggerUndoPress: function(btnElem) {
         if (!btnElem) return;
-        btnElem.classList.remove('undo-standby');
+        this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
         btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
@@ -382,7 +425,7 @@ var RetoricaStorage = {
 
     triggerConfirmDeletePress: function(btnElem) {
         if (!btnElem) return;
-        btnElem.classList.remove('undo-standby');
+        this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
         btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
@@ -407,7 +450,8 @@ var RetoricaStorage = {
     // SECCIÓN 5: ACCESOS RÁPIDOS, COPIA Y COMPARTICIÓN
     // ==========================================
     copyDoc: function(id, event) {
-        if (event) event.stopPropagation();
+        if (event && event.stopPropagation) event.stopPropagation();
+        var self = this;
         this.getDocById(id, function(doc) {
             if (!doc) return;
             var dummyDiv = document.createElement("div");
@@ -415,24 +459,51 @@ var RetoricaStorage = {
             var plainText = dummyDiv.innerText || dummyDiv.textContent || "";
             var textToCopy = (doc.title ? doc.title + "\n\n" : "") + plainText;
 
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(textToCopy).then(function() {
-                    if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Copiado al portapapeles ✓");
-                });
-            } else {
+            function execLegacyCopy(str) {
                 var dummy = document.createElement("textarea");
+                dummy.value = str;
+                dummy.setAttribute('readonly', '');
+                dummy.style.position = 'fixed';
+                dummy.style.top = '0';
+                dummy.style.left = '0';
+                dummy.style.width = '2px';
+                dummy.style.height = '2px';
+                dummy.style.opacity = '0.01';
                 document.body.appendChild(dummy);
-                dummy.value = textToCopy;
-                dummy.select();
-                document.execCommand("copy");
-                document.body.removeChild(dummy);
-                if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Copiado al portapapeles ✓");
+                var ok = false;
+                try {
+                    dummy.focus();
+                    dummy.select();
+                    if (dummy.setSelectionRange) dummy.setSelectionRange(0, str.length);
+                    if (typeof document.execCommand === 'function') ok = !!document.execCommand("copy");
+                } catch (e) {
+                    ok = false;
+                }
+                if (dummy && dummy.parentNode) dummy.parentNode.removeChild(dummy);
+                return ok;
+            }
+
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext !== false) {
+                try {
+                    navigator.clipboard.writeText(textToCopy).then(function() {
+                        if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Copiado al portapapeles ✓");
+                    }, function() {
+                        if (execLegacyCopy(textToCopy) && typeof RetoricaUI !== 'undefined') {
+                            RetoricaUI.notify("Copiado al portapapeles ✓");
+                        }
+                    });
+                    return;
+                } catch (e) {}
+            }
+
+            if (execLegacyCopy(textToCopy) && typeof RetoricaUI !== 'undefined') {
+                RetoricaUI.notify("Copiado al portapapeles ✓");
             }
         });
     },
 
     shareDoc: function(id, event) {
-        if (event) event.stopPropagation();
+        if (event && event.stopPropagation) event.stopPropagation();
         this.getDocById(id, function(doc) {
             if (!doc) return;
             var dummyDiv = document.createElement("div");
@@ -472,22 +543,23 @@ var RetoricaStorage = {
             docs.sort(function(a, b) {
                 return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
             });
-            
-var svgEdit = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
-var svgCopy = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';
-var svgShare = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>';
-var svgDelete = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
-var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>';
- 
-                        var fragment = document.createDocumentFragment();
+
+            var svgEdit = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
+            var svgCopy = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';
+            var svgShare = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>';
+            var svgDelete = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+            var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>';
+
+            var fragment = document.createDocumentFragment();
             docs.forEach(function(doc) {
                 var card = document.createElement('div');
                 var isActive = (doc.id === self.currentDocId);
-                
+
                 card.className = 'card-template' + (isActive ? ' active-template-indicator' : '');
-                
+
                 card.onclick = function(e) {
-                    if (!e.target.closest('.card-template-actions') && !e.target.closest('.card-menu-btn')) {
+                    var t = e ? e.target : null;
+                    if (!self._isDescendantOfClass(t, 'card-template-actions') && !self._isDescendantOfClass(t, 'card-menu-btn')) {
                         self.loadDoc(doc.id);
                     }
                 };
@@ -501,7 +573,7 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
 
                 var btnActiveClass = isActive ? ' active-card-btn' : '';
 
-                card.innerHTML = 
+                card.innerHTML =
                     '<button type="button" class="card-menu-btn' + btnActiveClass + '" onclick="RetoricaStorage.toggleCardMenu(\'' + doc.id + '\', event)" title="Opciones">' + svgDots + '</button>' +
                     '<div class="card-template-title">' + self.escapeHTML(doc.title || 'Sin Título') + '</div>' +
                     '<div class="card-template-body">' + self.escapeHTML(plainText || 'Documento vacío...') + '</div>' +
@@ -532,26 +604,30 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
     },
 
     toggleCardMenu: function(id, event) {
-        if (event) event.stopPropagation();
-        
+        if (event && event.stopPropagation) event.stopPropagation();
+
         var allMenus = document.querySelectorAll('.card-template-actions');
-        allMenus.forEach(function(menu) {
-            if (menu.id !== 'actions-menu-' + id) {
-                menu.classList.remove('visible');
+        for (var i = 0; i < allMenus.length; i++) {
+            if (allMenus[i].id !== 'actions-menu-' + id) {
+                this._removeClass(allMenus[i], 'visible');
             }
-        });
+        }
 
         var menuElem = document.getElementById('actions-menu-' + id);
         if (menuElem) {
-            menuElem.classList.toggle('visible');
-            if (menuElem.classList.contains('visible') && typeof window.RetoricaDragManager !== 'undefined') {
-                window.RetoricaDragManager.initElement(menuElem);
+            if (this._hasClass(menuElem, 'visible')) {
+                this._removeClass(menuElem, 'visible');
+            } else {
+                this._addClass(menuElem, 'visible');
+                if (typeof window.RetoricaDragManager !== 'undefined') {
+                    window.RetoricaDragManager.initElement(menuElem);
+                }
             }
         }
     },
 
     renameDoc: function(id, event) {
-        if (event) event.stopPropagation();
+        if (event && event.stopPropagation) event.stopPropagation();
         var self = this;
         this.getDocById(id, function(doc) {
             if (!doc) return;
@@ -579,7 +655,7 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
     },
 
     importLocalFile: function(event) {
-        var file = event.target.files[0];
+        var file = event && event.target && event.target.files ? event.target.files[0] : null;
         if (!file) return;
 
         var reader = new FileReader();
@@ -593,6 +669,7 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
 
             RetoricaStorage.currentDocId = 'doc_' + Date.now();
             RetoricaStorage.save();
+            if (event && event.target) event.target.value = '';
         };
         reader.readAsText(file);
     },
@@ -613,12 +690,12 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
             downloadAnchor.setAttribute("download", "retorica_backup_" + Date.now() + ".json");
             document.body.appendChild(downloadAnchor);
             downloadAnchor.click();
-            downloadAnchor.remove();
+            if (downloadAnchor.parentNode) downloadAnchor.parentNode.removeChild(downloadAnchor);
         });
     },
 
     importBackup: function(event) {
-        var file = event.target.files[0];
+        var file = event && event.target && event.target.files ? event.target.files[0] : null;
         if (!file) return;
 
         var reader = new FileReader();
@@ -627,18 +704,20 @@ var svgDots = '<svg class="svg-retorica-icon" xmlns="http://www.w3.org/2000/svg"
             try {
                 var docs = JSON.parse(e.target.result);
                 if (Array.isArray(docs)) {
-                    var transaction = self.dbInstance.transaction(['documents'], 'readwrite');
-                    var store = transaction.objectStore('documents');
-                    docs.forEach(function(doc) { store.put(doc); });
-
-                    transaction.oncomplete = function() {
-                        self.refreshLibrary();
-                        if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Copia de seguridad restaurada ✓");
-                    };
+                    self._withStore('readwrite', function(transaction, store) {
+                        for (var i = 0; i < docs.length; i++) {
+                            if (docs[i] && docs[i].id) store.put(docs[i]);
+                        }
+                        transaction.oncomplete = function() {
+                            self.refreshLibrary();
+                            if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Copia de seguridad restaurada ✓");
+                        };
+                    });
                 }
             } catch (err) {
                 if (typeof RetoricaUI !== 'undefined') RetoricaUI.notify("Archivo de respaldo inválido");
             }
+            if (event && event.target) event.target.value = '';
         };
         reader.readAsText(file);
     }
