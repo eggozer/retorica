@@ -12,7 +12,6 @@ var RetoricaAuth = {
             this.grantAccess(currentActive);
         }
 
-        // Asignación directa de eventos a los botones de conmutación
         var btnGoogle = document.getElementById('btn-mode-google');
         var btnPhone  = document.getElementById('btn-mode-phone');
         var btnDual   = document.getElementById('btn-mode-dual');
@@ -27,7 +26,6 @@ var RetoricaAuth = {
             btnDual.onclick = function(e) { if (e) e.preventDefault(); self.switchAccessMode('dual'); };
         }
 
-        // Pestaña predeterminada al cargar
         this.switchAccessMode('email');
     },
 
@@ -82,7 +80,6 @@ var RetoricaAuth = {
             }
             finalUid = emailVal;
         } else if (this.state.mode === 'phone') {
-            // Limpieza y validación de dígitos telefónicos universales
             var cleanPhone = phoneVal.replace(/\D/g, '');
             if (cleanPhone.length < 7) {
                 alert(this.getTxt('errInvalidPhone', "Ingresa un número celular válido."));
@@ -98,14 +95,12 @@ var RetoricaAuth = {
             finalUid = emailVal + " | +" + cleanPhoneDual;
         }
 
-        // --- SISTEMA DE DEFENSA Y BAN LIST ---
         var banList = JSON.parse(localStorage.getItem('ret_ban_list') || '[]');
         if (banList.indexOf(finalUid) > -1 || banList.indexOf(emailVal) > -1) {
             alert(this.getTxt('errBanned', "Este acceso se encuentra restringido por seguridad."));
             return;
         }
 
-        // Guardado local de perfil
         var profile = {
             id: finalUid,
             loginType: this.state.mode,
@@ -129,7 +124,6 @@ var RetoricaAuth = {
         if (typeof RetoricaStorage !== 'undefined') {
             RetoricaStorage.refreshLibrary();
 
-            // --- NUEVO: SISTEMA DE AUTO-RECUPERACIÓN ---
             setTimeout(function() {
                 RetoricaStorage.getAllDocs(function(docs) {
                     if (docs.length === 0) {
@@ -138,8 +132,7 @@ var RetoricaAuth = {
                         RetoricaStorage.manualSync();
                     }
                 });
-            }, 800); // Pequeño retraso para asegurar que la DB está inicializada
-            // -------------------------------------------
+            }, 800);
         }
 
         if (typeof RetoricaUI !== 'undefined') {
@@ -156,7 +149,6 @@ var RetoricaAuth = {
 // ==========================================
 // SECCIÓN 3: MOTOR CRIPTOGRÁFICO E2EE
 // ==========================================
-// --- RETÓRICA E2EE CRYPTO ENGINE (Web Crypto API) ---
 var RetoricaCrypto = {
     hasWebCrypto: function() {
         return !!(
@@ -164,7 +156,8 @@ var RetoricaCrypto = {
             window.crypto &&
             window.crypto.subtle &&
             typeof TextEncoder !== 'undefined' &&
-            typeof TextDecoder !== 'undefined'
+            typeof TextDecoder !== 'undefined' &&
+            typeof Promise !== 'undefined'
         );
     },
 
@@ -184,91 +177,86 @@ var RetoricaCrypto = {
         }
     },
 
-    // Genera una clave AES-GCM derivada del UID del usuario
-    getKey: async function(rawUid) {
+    getKey: function(rawUid) {
         var enc = new TextEncoder();
-        var keyMaterial = await window.crypto.subtle.importKey(
+        return window.crypto.subtle.importKey(
             "raw",
             enc.encode(rawUid + "_RETORICA_SALT_2026"),
             { name: "PBKDF2" },
             false,
             ["deriveKey"]
-        );
-        return window.crypto.subtle.deriveKey(
-            {
-                name: "PBKDF2",
-                salt: enc.encode("RETORICA_SECURE_SALT"),
-                iterations: 100000,
-                hash: "SHA-256"
-            },
-            keyMaterial,
-            { name: "AES-GCM", length: 256 },
-            false,
-            ["encrypt", "decrypt"]
-        );
+        ).then(function(keyMaterial) {
+            return window.crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt: enc.encode("RETORICA_SECURE_SALT"),
+                    iterations: 100000,
+                    hash: "SHA-256"
+                },
+                keyMaterial,
+                { name: "AES-GCM", length: 256 },
+                false,
+                ["encrypt", "decrypt"]
+            );
+        });
     },
 
-    // Cifra texto plano y devuelve un texto codificado en Base64 con su IV
-    encryptData: async function(plainText, rawUid) {
+    encryptData: function(plainText, rawUid) {
+        var self = this;
         if (!this.hasWebCrypto()) {
-            return this._utf8ToBase64(plainText);
+            return Promise.resolve(this._utf8ToBase64(plainText));
         }
-        try {
-            var key = await this.getKey(rawUid);
+        return this.getKey(rawUid).then(function(key) {
             var iv = window.crypto.getRandomValues(new Uint8Array(12));
             var enc = new TextEncoder();
-            var encrypted = await window.crypto.subtle.encrypt(
+            return window.crypto.subtle.encrypt(
                 { name: "AES-GCM", iv: iv },
                 key,
                 enc.encode(plainText)
-            );
+            ).then(function(encrypted) {
+                var cipherArray = new Uint8Array(encrypted);
+                var combined = new Uint8Array(iv.length + cipherArray.length);
+                combined.set(iv, 0);
+                combined.set(cipherArray, iv.length);
 
-            var cipherArray = new Uint8Array(encrypted);
-            var combined = new Uint8Array(iv.length + cipherArray.length);
-            combined.set(iv, 0);
-            combined.set(cipherArray, iv.length);
-
-            // --- CONVERSIÓN SEGURA A BASE64 (Apta para textos/archivos grandes) ---
-            var binString = Array.from(combined, function(byte) {
-                return String.fromCharCode(byte);
-            }).join('');
-
-            return btoa(binString);
-        } catch (e) {
+                var chars = [];
+                for (var i = 0; i < combined.length; i++) {
+                    chars.push(String.fromCharCode(combined[i]));
+                }
+                return btoa(chars.join(''));
+            });
+        }).catch(function(e) {
             console.error("Error al cifrar:", e);
-            return plainText; // Fallback
-        }
+            return self._utf8ToBase64(plainText);
+        });
     },
 
-    // Descifra el texto Base64 usando la clave del usuario
-    decryptData: async function(cipherBase64, rawUid) {
+    decryptData: function(cipherBase64, rawUid) {
+        var self = this;
         if (!this.hasWebCrypto()) {
-            return this._base64ToUtf8(cipherBase64);
+            return Promise.resolve(this._base64ToUtf8(cipherBase64));
         }
-        try {
-            var key = await this.getKey(rawUid);
-
-            // --- DECODIFICACIÓN SEGURA DE BASE64 A UINT8ARRAY ---
+        return this.getKey(rawUid).then(function(key) {
             var binaryString = atob(cipherBase64);
             var combined = new Uint8Array(binaryString.length);
             for (var i = 0; i < binaryString.length; i++) {
                 combined[i] = binaryString.charCodeAt(i);
             }
 
-            var iv = combined.slice(0, 12);
-            var cipherData = combined.slice(12);
+            var iv = combined.slice ? combined.slice(0, 12) : combined.subarray(0, 12);
+            var cipherData = combined.slice ? combined.slice(12) : combined.subarray(12);
 
-            var decrypted = await window.crypto.subtle.decrypt(
+            return window.crypto.subtle.decrypt(
                 { name: "AES-GCM", iv: iv },
                 key,
                 cipherData
-            );
-
-            var dec = new TextDecoder();
-            return dec.decode(decrypted);
-        } catch (e) {
+            ).then(function(decrypted) {
+                var dec = new TextDecoder();
+                return dec.decode(decrypted);
+            });
+        }).catch(function(e) {
             console.error("Error al descifrar:", e);
-            return cipherBase64; // Retorna tal cual si ya estaba descifrado o falla
-        }
+            return self._base64ToUtf8(cipherBase64);
+        });
     }
 };
