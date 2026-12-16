@@ -43,7 +43,7 @@ var RetoricaAuth = {
         var containerEmail = document.getElementById('group-input-email');
         var containerPhone = document.getElementById('group-input-phone');
         var containerPass  = document.getElementById('group-input-password');
-        
+
         var btnGoogle = document.getElementById('btn-mode-google');
         var btnPhone  = document.getElementById('btn-mode-phone');
         var btnDual   = document.getElementById('btn-mode-dual');
@@ -72,7 +72,7 @@ var RetoricaAuth = {
     process: function() {
         var emailVal = document.getElementById('auth-input-email') ? document.getElementById('auth-input-email').value.trim() : '';
         var phoneVal = document.getElementById('auth-input-phone') ? document.getElementById('auth-input-phone').value.trim() : '';
-        
+
         var finalUid = '';
 
         if (this.state.mode === 'email') {
@@ -119,7 +119,7 @@ var RetoricaAuth = {
     grantAccess: function(uid) {
         window.retoricaActiveUser = uid;
         localStorage.setItem('ret_session_active', uid);
-        
+
         var lockScreen = document.getElementById('auth-layer-screen');
         if (lockScreen) lockScreen.style.display = 'none';
 
@@ -128,7 +128,7 @@ var RetoricaAuth = {
 
         if (typeof RetoricaStorage !== 'undefined') {
             RetoricaStorage.refreshLibrary();
-            
+
             // --- NUEVO: SISTEMA DE AUTO-RECUPERACIÓN ---
             setTimeout(function() {
                 RetoricaStorage.getAllDocs(function(docs) {
@@ -141,7 +141,7 @@ var RetoricaAuth = {
             }, 800); // Pequeño retraso para asegurar que la DB está inicializada
             // -------------------------------------------
         }
-        
+
         if (typeof RetoricaUI !== 'undefined') {
             RetoricaUI.notify("Sesión activada ✓");
         }
@@ -157,7 +157,8 @@ var RetoricaAuth = {
 // SECCIÓN 3: MOTOR CRIPTOGRÁFICO E2EE
 // ==========================================
 // --- RETÓRICA E2EE CRYPTO ENGINE (Web Crypto API) ---
-hasWebCrypto: function() {
+var RetoricaCrypto = {
+    hasWebCrypto: function() {
         return !!(
             typeof window !== 'undefined' &&
             window.crypto &&
@@ -182,15 +183,15 @@ hasWebCrypto: function() {
             return atob(String(b64 || ''));
         }
     },
-var RetoricaCrypto = {
+
     // Genera una clave AES-GCM derivada del UID del usuario
     getKey: async function(rawUid) {
         var enc = new TextEncoder();
         var keyMaterial = await window.crypto.subtle.importKey(
-            "raw", 
-            enc.encode(rawUid + "_RETORICA_SALT_2026"), 
-            { name: "PBKDF2" }, 
-            false, 
+            "raw",
+            enc.encode(rawUid + "_RETORICA_SALT_2026"),
+            { name: "PBKDF2" },
+            false,
             ["deriveKey"]
         );
         return window.crypto.subtle.deriveKey(
@@ -209,6 +210,9 @@ var RetoricaCrypto = {
 
     // Cifra texto plano y devuelve un texto codificado en Base64 con su IV
     encryptData: async function(plainText, rawUid) {
+        if (!this.hasWebCrypto()) {
+            return this._utf8ToBase64(plainText);
+        }
         try {
             var key = await this.getKey(rawUid);
             var iv = window.crypto.getRandomValues(new Uint8Array(12));
@@ -218,19 +222,19 @@ var RetoricaCrypto = {
                 key,
                 enc.encode(plainText)
             );
-            
+
             var cipherArray = new Uint8Array(encrypted);
             var combined = new Uint8Array(iv.length + cipherArray.length);
             combined.set(iv, 0);
             combined.set(cipherArray, iv.length);
-            
+
             // --- CONVERSIÓN SEGURA A BASE64 (Apta para textos/archivos grandes) ---
             var binString = Array.from(combined, function(byte) {
                 return String.fromCharCode(byte);
             }).join('');
-            
+
             return btoa(binString);
-        } catch(e) {
+        } catch (e) {
             console.error("Error al cifrar:", e);
             return plainText; // Fallback
         }
@@ -238,9 +242,12 @@ var RetoricaCrypto = {
 
     // Descifra el texto Base64 usando la clave del usuario
     decryptData: async function(cipherBase64, rawUid) {
+        if (!this.hasWebCrypto()) {
+            return this._base64ToUtf8(cipherBase64);
+        }
         try {
             var key = await this.getKey(rawUid);
-            
+
             // --- DECODIFICACIÓN SEGURA DE BASE64 A UINT8ARRAY ---
             var binaryString = atob(cipherBase64);
             var combined = new Uint8Array(binaryString.length);
@@ -250,16 +257,16 @@ var RetoricaCrypto = {
 
             var iv = combined.slice(0, 12);
             var cipherData = combined.slice(12);
-            
+
             var decrypted = await window.crypto.subtle.decrypt(
                 { name: "AES-GCM", iv: iv },
                 key,
                 cipherData
             );
-            
+
             var dec = new TextDecoder();
             return dec.decode(decrypted);
-        } catch(e) {
+        } catch (e) {
             console.error("Error al descifrar:", e);
             return cipherBase64; // Retorna tal cual si ya estaba descifrado o falla
         }
