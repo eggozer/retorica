@@ -10,6 +10,75 @@ window.addEventListener('beforeinstallprompt', function(e) {
     if (installBtn) installBtn.style.display = 'inline-flex';
 });
 
+function retoricaClosest(node, selectorList) {
+    var curr = node;
+    while (curr && curr.nodeType !== 1) {
+        curr = curr.parentNode;
+    }
+    if (!curr || !selectorList) return null;
+    var selectors = selectorList.split(',');
+    while (curr && curr.nodeType === 1) {
+        for (var i = 0; i < selectors.length; i++) {
+            var sel = selectors[i].replace(/^\s+|\s+$/g, '');
+            if (!sel) continue;
+            if (sel.charAt(0) === '#') {
+                if (curr.id === sel.substring(1)) return curr;
+            } else if (sel.charAt(0) === '.') {
+                var cls = sel.substring(1);
+                var cName = ' ' + (curr.className || '') + ' ';
+                if (cName.indexOf(' ' + cls + ' ') !== -1) return curr;
+            } else {
+                if ((curr.tagName || '').toUpperCase() === sel.toUpperCase()) return curr;
+            }
+        }
+        if (curr.tagName === 'BODY' || curr.tagName === 'HTML') break;
+        curr = curr.parentNode;
+    }
+    return null;
+}
+
+function retoricaHasClass(el, cls) {
+    if (!el || !cls) return false;
+    if (el.classList && el.classList.contains) return el.classList.contains(cls);
+    return (' ' + (el.className || '') + ' ').indexOf(' ' + cls + ' ') !== -1;
+}
+
+function retoricaAddClass(el, cls) {
+    if (!el || !cls) return;
+    if (el.classList && el.classList.add) {
+        el.classList.add(cls);
+        return;
+    }
+    if (!retoricaHasClass(el, cls)) {
+        el.className = ((el.className || '') + ' ' + cls).replace(/^\s+|\s+$/g, '');
+    }
+}
+
+function retoricaRemoveClass(el, cls) {
+    if (!el || !cls) return;
+    if (el.classList && el.classList.remove) {
+        el.classList.remove(cls);
+        return;
+    }
+    var parts = (el.className || '').split(/\s+/);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+        if (parts[i] && parts[i] !== cls) out.push(parts[i]);
+    }
+    el.className = out.join(' ');
+}
+
+function retoricaToggleClass(el, cls) {
+    if (!el || !cls) return false;
+    if (retoricaHasClass(el, cls)) {
+        retoricaRemoveClass(el, cls);
+        return false;
+    } else {
+        retoricaAddClass(el, cls);
+        return true;
+    }
+}
+
 var RetoricaUI = {
     state: { zoom: 1.0, touchStartX: 0, touchEndX: 0 },
 
@@ -116,7 +185,7 @@ var RetoricaUI = {
         this.initTouchGestures();
         this.initViewportFix();
         this.updateCounters();
-        
+
         if (typeof RetoricaAuth !== 'undefined' && typeof RetoricaAuth.initLifecycle === 'function') {
             RetoricaAuth.initLifecycle();
         }
@@ -151,7 +220,7 @@ var RetoricaUI = {
 
     setFontSize: function(size) {
         var editor = document.getElementById('editor-body');
-        document.execCommand('fontSize', false, size);
+        try { document.execCommand('fontSize', false, size); } catch (err) {}
         if (editor) editor.focus();
     },
 
@@ -702,6 +771,7 @@ var RetoricaUI = {
         }
         this._updateTableCursorBadgePos();
     },
+
     _removeTableElement: function(table) {
         if (!table) return;
         var editor = document.getElementById('editor-body');
@@ -1339,7 +1409,7 @@ var RetoricaUI = {
             RetoricaUI.notify("Instalación PWA no disponible o ya realizada");
         }
     },
-    
+
     newDocumentAction: function() {
         if (typeof RetoricaStorage !== 'undefined' && typeof RetoricaStorage.createNewDoc === 'function') {
             RetoricaStorage.createNewDoc();
@@ -1347,24 +1417,71 @@ var RetoricaUI = {
     },
 
     copyFullTemplate: function() {
-        var title = document.getElementById('editor-title').value.trim();
+        var titleEl = document.getElementById('editor-title');
+        var title = titleEl ? (titleEl.value || '').replace(/^\s+|\s+$/g, '') : '';
         var bodyElem = document.getElementById('editor-body');
-        var bodyText = bodyElem ? (bodyElem.innerText || bodyElem.textContent || "").trim() : "";
-        
+        var bodyText = bodyElem ? (bodyElem.innerText || bodyElem.textContent || '').replace(/^\s+|\s+$/g, '') : '';
+
         if (!title && !bodyText) {
             this.notify("No hay contenido para copiar.");
             return;
         }
-        
+
         var fullText = (title ? title + "\n\n" : "") + bodyText;
-        
-        var dummy = document.createElement("textarea");
-        document.body.appendChild(dummy);
-        dummy.value = fullText;
-        dummy.select();
-        document.execCommand("copy");
-        document.body.removeChild(dummy);
-        RetoricaUI.notify("Plantilla copiada ✓");
+        var self = this;
+
+        function fallbackExecCopy(textVal) {
+            var dummy = document.createElement("textarea");
+            dummy.value = textVal;
+            dummy.setAttribute('readonly', '');
+            dummy.style.position = 'fixed';
+            dummy.style.top = '0';
+            dummy.style.left = '0';
+            dummy.style.width = '2px';
+            dummy.style.height = '2px';
+            dummy.style.opacity = '0.01';
+            document.body.appendChild(dummy);
+
+            var ok = false;
+            try {
+                dummy.focus();
+                dummy.select();
+                if (dummy.setSelectionRange) {
+                    dummy.setSelectionRange(0, textVal.length);
+                }
+                if (typeof document.execCommand === 'function') {
+                    ok = !!document.execCommand("copy");
+                }
+            } catch (err) {
+                ok = false;
+            }
+
+            if (dummy && dummy.parentNode) {
+                dummy.parentNode.removeChild(dummy);
+            }
+            return ok;
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && window.isSecureContext !== false) {
+            try {
+                navigator.clipboard.writeText(fullText).then(function() {
+                    self.notify("Plantilla copiada ✓");
+                }, function() {
+                    if (fallbackExecCopy(fullText)) {
+                        self.notify("Plantilla copiada ✓");
+                    } else {
+                        self.notify("No se pudo copiar en este dispositivo.");
+                    }
+                });
+                return;
+            } catch (clipErr) {}
+        }
+
+        if (fallbackExecCopy(fullText)) {
+            this.notify("Plantilla copiada ✓");
+        } else {
+            this.notify("No se pudo copiar en este dispositivo.");
+        }
     },
 
     triggerAutoSave: function() {
@@ -1382,7 +1499,9 @@ var RetoricaUI = {
     initTouchGestures: function() {
         var self = this;
         document.addEventListener('touchstart', function(e) {
-            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || e.target.closest('.main-view') || e.target.closest('#retorica-table-toolbar') || e.target.closest('.retorica-ui-modal'))) {
+            if (!e.changedTouches || !e.changedTouches[0]) return;
+            var blocked = retoricaClosest(e.target, '.top-navbar,#accordion-languages,.main-view,#retorica-table-toolbar,.retorica-ui-modal,#sidebar');
+            if (blocked) {
                 self.state.touchStartX = 0;
                 return;
             }
@@ -1390,23 +1509,29 @@ var RetoricaUI = {
         }, false);
 
         document.addEventListener('touchend', function(e) {
-            if (e.target.closest && (e.target.closest('.top-navbar') || e.target.closest('#accordion-languages') || self.state.touchStartX === 0)) {
+            if (!e.changedTouches || !e.changedTouches[0] || self.state.touchStartX === 0) {
+                return;
+            }
+            var blocked = retoricaClosest(e.target, '.top-navbar,#accordion-languages');
+            if (blocked) {
+                self.state.touchStartX = 0;
                 return;
             }
             self.state.touchEndX = e.changedTouches[0].screenX;
             self.handleSwipe();
+            self.state.touchStartX = 0;
         }, false);
     },
 
     handleSwipe: function() {
         var diffX = this.state.touchStartX - this.state.touchEndX;
         if (diffX < -150) {
-            var sidebar = document.getElementById('sidebar');
-            if (sidebar && !sidebar.classList.contains('active')) this.toggleSidebar();
+            var sidebarOpen = document.getElementById('sidebar');
+            if (sidebarOpen && !retoricaHasClass(sidebarOpen, 'active')) this.toggleSidebar();
         }
         if (diffX > 150) {
-            var sidebar = document.getElementById('sidebar');
-            if (sidebar && sidebar.classList.contains('active')) this.closeSidebar();
+            var sidebarClose = document.getElementById('sidebar');
+            if (sidebarClose && retoricaHasClass(sidebarClose, 'active')) this.closeSidebar();
         }
     },
 
@@ -1435,16 +1560,16 @@ var RetoricaUI = {
     toggleSidebar: function() {
         var sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        sidebar.classList.toggle('active');
-        if (sidebar.classList.contains('active') && typeof RetoricaStorage !== 'undefined' && typeof RetoricaStorage.refreshLibrary === 'function') {
+        var isNowActive = retoricaToggleClass(sidebar, 'active');
+        if (isNowActive && typeof RetoricaStorage !== 'undefined' && typeof RetoricaStorage.refreshLibrary === 'function') {
             RetoricaStorage.refreshLibrary();
         }
     },
 
     closeSidebar: function() {
         var sidebar = document.getElementById('sidebar');
-        if (sidebar && sidebar.classList.contains('active')) {
-            sidebar.classList.remove('active');
+        if (sidebar && retoricaHasClass(sidebar, 'active')) {
+            retoricaRemoveClass(sidebar, 'active');
         }
     },
 
@@ -1457,20 +1582,21 @@ var RetoricaUI = {
     },
 
     toggleTheme: function() {
-        document.body.classList.toggle('light-theme');
-        var isLight = document.body.classList.contains('light-theme');
-        localStorage.setItem('retorica_theme_pref', isLight ? 'light' : 'dark');
+        var isLight = retoricaToggleClass(document.body, 'light-theme');
+        try {
+            localStorage.setItem('retorica_theme_pref', isLight ? 'light' : 'dark');
+        } catch (err) {}
         this.notify(isLight ? "Tema Claro Activo" : "Tema Oscuro Activo");
     },
 
     updateCounters: function() {
         var body = document.getElementById('editor-body');
         var text = body ? (body.innerText || body.textContent || "") : "";
-        
+
         var chars = text.length;
         var words = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
         var lines = text === "" ? 1 : text.split('\n').length;
-        
+
         var elChars = document.getElementById('count-chars');
         var elWords = document.getElementById('count-words');
         var elLines = document.getElementById('count-lines');
@@ -1480,12 +1606,12 @@ var RetoricaUI = {
             elChars.innerHTML = (icon ? icon.outerHTML + " " : "") + "CHARS: " + chars;
         }
         if (elWords) {
-            var icon = elWords.querySelector('span.icon-raw');
-            elWords.innerHTML = (icon ? icon.outerHTML + " " : "") + "WORDS: " + words;
+            var iconW = elWords.querySelector('span.icon-raw');
+            elWords.innerHTML = (iconW ? iconW.outerHTML + " " : "") + "WORDS: " + words;
         }
         if (elLines) {
-            var icon = elLines.querySelector('span.icon-raw');
-            elLines.innerHTML = (icon ? icon.outerHTML + " " : "") + "LINES: " + lines;
+            var iconL = elLines.querySelector('span.icon-raw');
+            elLines.innerHTML = (iconL ? iconL.outerHTML + " " : "") + "LINES: " + lines;
         }
     },
 
@@ -1493,10 +1619,10 @@ var RetoricaUI = {
         var toast = document.getElementById('toast-notif');
         if (!toast) return;
         toast.innerText = msg;
-        toast.classList.add('show');
+        retoricaAddClass(toast, 'show');
         if (this._toastTimeout) clearTimeout(this._toastTimeout);
-        this._toastTimeout = setTimeout(function() { 
-            toast.classList.remove('show'); 
+        this._toastTimeout = setTimeout(function() {
+            retoricaRemoveClass(toast, 'show');
         }, 2500);
     },
 
@@ -1518,9 +1644,9 @@ var RetoricaUI = {
         pdfContainer.style.background = "#ffffff";
         pdfContainer.style.color = "#000000";
         pdfContainer.style.fontFamily = "sans-serif";
-        pdfContainer.style.width = "790px"; 
+        pdfContainer.style.width = "790px";
 
-        pdfContainer.innerHTML = 
+        pdfContainer.innerHTML =
             "<h1 style='font-size:20pt; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:20px; text-transform:uppercase;'>" + title + "</h1>" +
             "<div style='font-size:12pt; line-height:1.6; word-wrap: break-word;'>" + bodyHTML + "</div>";
 
@@ -1533,7 +1659,7 @@ var RetoricaUI = {
             html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
-        
+
         html2pdf().from(pdfContainer).set(opt).save().then(function() {
             if (pdfContainer && pdfContainer.parentNode) {
                 pdfContainer.parentNode.removeChild(pdfContainer);
@@ -1546,6 +1672,7 @@ var RetoricaUI = {
             }
             RetoricaUI.notify("No se pudo generar el PDF en este dispositivo.");
         });
+    },
 
     expPDFEditable: function() {
         if (typeof html2pdf === 'undefined') {
@@ -1556,21 +1683,21 @@ var RetoricaUI = {
         var title = document.getElementById('editor-title').value.trim() || "Promociones Mega Editable";
         var bodyElem = document.getElementById('editor-body');
         var bodyHTML = bodyElem ? bodyElem.innerHTML : "";
-        
+
         var htmlForm = document.createElement('div');
         htmlForm.style.padding = "30px";
         htmlForm.style.color = "#000000";
         htmlForm.style.background = "#ffffff";
         htmlForm.style.fontFamily = "sans-serif";
         htmlForm.style.width = "790px";
-        
-        htmlForm.innerHTML = 
+
+        htmlForm.innerHTML =
             "<h1 style='border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 15px; font-size:18pt;'>" + title + "</h1>" +
             "<p style='font-size: 0.8rem; color: #666; margin-bottom: 10px;'><i>* Este documento permite edición de texto directa en lectores PDF compatibles.</i></p>" +
-            "<div contenteditable='true' style='width:100%; min-height:600px; border:1px solid #999; padding:15px; border-radius:4px; font-size:11pt; line-height:1.6; word-wrap: break-word; background:#fafafa; outline:none;'>" + 
-                bodyHTML + 
+            "<div contenteditable='true' style='width:100%; min-height:600px; border:1px solid #999; padding:15px; border-radius:4px; font-size:11pt; line-height:1.6; word-wrap: break-word; background:#fafafa; outline:none;'>" +
+                bodyHTML +
             "</div>";
-        
+
         document.body.appendChild(htmlForm);
 
         var opt = {
@@ -1580,10 +1707,18 @@ var RetoricaUI = {
             html2canvas: { scale: 2, useCORS: true },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         };
-        
+
         html2pdf().from(htmlForm).set(opt).save().then(function() {
-            document.body.removeChild(htmlForm);
+            if (htmlForm && htmlForm.parentNode) {
+                htmlForm.parentNode.removeChild(htmlForm);
+            }
             RetoricaUI.notify("PDF Formulario listo ✓");
+        }).catch(function(err) {
+            console.warn("Error al exportar PDF editable:", err);
+            if (htmlForm && htmlForm.parentNode) {
+                htmlForm.parentNode.removeChild(htmlForm);
+            }
+            RetoricaUI.notify("No se pudo generar el PDF editable.");
         });
     },
 
@@ -1640,7 +1775,7 @@ document.addEventListener('DOMContentLoaded', function() {
         RetoricaUI.init();
         var savedTheme = localStorage.getItem('retorica_theme_pref');
         if (savedTheme === 'light') {
-            document.body.classList.add('light-theme');
+            retoricaAddClass(document.body, 'light-theme');
         }
     } catch (err) {
         console.error("Error al inicializar Retórica:", err);
