@@ -437,7 +437,12 @@ var RetoricaI18n = {
 
         if (typeof fetch === 'function') {
             fetch(url)
-                .then(function(res) { return res.json(); })
+                .then(function(res) {
+                    if (!res || !res.ok) {
+                        throw new Error("HTTP " + (res ? res.status : "error"));
+                    }
+                    return res.json();
+                })
                 .then(handleResponse)
                 .catch(function(err) {
                     console.warn("Traducción omitida:", err);
