@@ -416,9 +416,17 @@ var RetoricaStorage = {
         this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
+        btnElem.style.animation = 'flash-yellow-burst 2.0s linear 1';
+
+        var iconElem = btnElem.querySelector ? btnElem.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') : null;
+        if (iconElem) {
+            this._removeClass(iconElem, 'flash-blue-fire');
+            void iconElem.offsetHeight;
+            this._addClass(iconElem, 'flash-blue-fire');
+        }
 
         setTimeout(function() {
+            if (iconElem) RetoricaStorage._removeClass(iconElem, 'flash-blue-fire');
             RetoricaStorage.undoDelete();
         }, 300);
     },
@@ -428,10 +436,18 @@ var RetoricaStorage = {
         this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 0.4s ease-in-out 2';
+        btnElem.style.animation = 'flash-yellow-burst 2.0s linear 1';
+
+        var iconElem = btnElem.querySelector ? btnElem.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') : null;
+        if (iconElem) {
+            this._removeClass(iconElem, 'flash-blue-fire');
+            void iconElem.offsetHeight;
+            this._addClass(iconElem, 'flash-blue-fire');
+        }
 
         var self = this;
         setTimeout(function() {
+            if (iconElem) self._removeClass(iconElem, 'flash-blue-fire');
             self.finalizeDelete();
             if (typeof RetoricaUI !== 'undefined') {
                 RetoricaUI.notify("Borrado confirmado ✓");
