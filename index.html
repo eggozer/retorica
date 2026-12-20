@@ -1281,66 +1281,47 @@
     <script>
     document.addEventListener('DOMContentLoaded', function() {
         document.addEventListener('pointerdown', function(e) {
-                var targetNode = e && e.target ? e.target : null;
-                var langBtn = null;
-                if (targetNode) {
-                    if (targetNode.closest) {
-                        langBtn = targetNode.closest('#accordion-languages .btn-round-3d');
-                    } else if (typeof retoricaClosest === 'function') {
-                        langBtn = retoricaClosest(targetNode, '#accordion-languages .btn-round-3d');
-                    }
-                }
-                if (langBtn) {
-                    langBtn.style.animation = 'none';
-                    void langBtn.offsetHeight;
-                    langBtn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
-                    setTimeout(function() {
-                        if (langBtn.style.animationName === 'flash-yellow-burst') {
-                            langBtn.style.animation = '';
-                        }
-                    }, 850);
-                    return;
-                }
+    var targetNode = e && e.target ? e.target : null;
+    if (!targetNode) return;
 
-                if (targetNode) {
-                    var insideTableUI = typeof retoricaClosest === 'function'
-                        ? retoricaClosest(targetNode, '#retorica-table-toolbar,#retorica-table-cursor-badge,#retorica-table-options-modal,#retorica-color-palette-panel')
-                        : null;
-                    if (!insideTableUI) {
-                        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableToolbar === 'function') {
-                            RetoricaUI._hideTableToolbar(false);
-                        }
-                        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableOptionsModal === 'function') {
-                            RetoricaUI._hideTableOptionsModal();
-                        }
-                    }
-                }
-            }, false);
+    var closestFn = function(node, sel) {
+        if (node.closest) return node.closest(sel);
+        return typeof retoricaClosest === 'function' ? retoricaClosest(node, sel) : null;
+    };
 
-            var btn = e.target.closest ? e.target.closest('.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d') : null;
-            if (btn) {
-                btn.style.animation = 'none';
-                void btn.offsetHeight;
-                btn.style.animation = 'flash-yellow-burst 0.85s ease-out 1';
+    var insideTableUI = closestFn(
+        targetNode,
+        '#retorica-table-toolbar,#retorica-table-cursor-badge,#retorica-table-options-modal,#retorica-color-palette-panel'
+    );
+    if (!insideTableUI) {
+        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableToolbar === 'function') {
+            RetoricaUI._hideTableToolbar(false);
+        }
+        if (typeof RetoricaUI !== 'undefined' && typeof RetoricaUI._hideTableOptionsModal === 'function') {
+            RetoricaUI._hideTableOptionsModal();
+        }
+    }
 
-                var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
-                if (iconElem) {
-                    iconElem.classList.remove('flash-blue-fire');
-                    void iconElem.offsetHeight;
-                    iconElem.classList.add('flash-blue-fire');
+    var btn = closestFn(
+        targetNode,
+        '.btn-round-3d, .card-menu-btn, .btn-action-tmpl, .btn-oauth, .btn-auth-3d, #retorica-table-cursor-badge, .retorica-ui-chip'
+    );
+    if (btn) {
+        btn.style.animation = 'none';
+        void btn.offsetHeight;
+        btn.style.animation = 'flash-yellow-burst 2.0s linear 1';
 
-                    setTimeout(function() {
-                        iconElem.classList.remove('flash-blue-fire');
-                    }, 1000);
-                }
+        var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
+        iconElem.classList.remove('flash-blue-fire');
+        void iconElem.offsetHeight;
+        iconElem.classList.add('flash-blue-fire');
 
-                setTimeout(function() {
-                    if (btn.style.animationName === 'flash-yellow-burst') {
-                        btn.style.animation = '';
-                    }
-                }, 850);
-            }
-        });
+        setTimeout(function() {
+            if (btn.style.animationName === 'flash-yellow-burst') btn.style.animation = '';
+            iconElem.classList.remove('flash-blue-fire');
+        }, 2050);
+    }
+}, false);
 
         var activeDragElement = null;
         var startX = 0;
