@@ -1310,7 +1310,7 @@
     if (btn) {
         btn.style.animation = 'none';
         void btn.offsetHeight;
-        btn.style.animation = 'flash-yellow-burst 2.0s linear 1';
+        btn.style.animation = 'flash-yellow-burst 2.0s ease-out 1';
 
         var iconElem = btn.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') || btn;
         iconElem.classList.remove('flash-blue-fire');
@@ -1320,7 +1320,7 @@
         setTimeout(function() {
             if (btn.style.animationName === 'flash-yellow-burst') btn.style.animation = '';
             iconElem.classList.remove('flash-blue-fire');
-        }, 2050);
+        }, 2000);
     }
 }, false);
 
