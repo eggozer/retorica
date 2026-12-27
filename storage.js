@@ -416,7 +416,7 @@ var RetoricaStorage = {
         this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 2.0s ease-out 1';
+        btnElem.style.animation = 'flash-yellow-burst 2.0s linear 1';
 
         var iconElem = btnElem.querySelector ? btnElem.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') : null;
         if (iconElem) {
@@ -436,7 +436,7 @@ var RetoricaStorage = {
         this._removeClass(btnElem, 'undo-standby');
         btnElem.style.animation = 'none';
         void btnElem.offsetHeight;
-        btnElem.style.animation = 'flash-yellow-burst 2.0s ease-out 1';
+        btnElem.style.animation = 'flash-yellow-burst 2.0s linear 1';
 
         var iconElem = btnElem.querySelector ? btnElem.querySelector('svg, .svg-retorica-icon, .emoji-icon, .icon-raw') : null;
         if (iconElem) {
